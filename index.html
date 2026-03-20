@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>信号与系统核心数学基础</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            500: '#3b82f6', // Blue for primary actions/frequency
+                            600: '#2563eb',
+                            700: '#8b5cf6', // Purple for phase
+                            800: '#1e293b', // Deep slate for text
+                            900: '#0f172a',
+                        },
+                        accent: {
+                            green: '#10b981', // Amplitude
+                            orange: '#f59e0b', // Euler/Complex
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        serif: ['Merriweather', 'Georgia', 'serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* <!-- Chosen Palette: Warm Neutral Backgrounds (Slate/Stone) with Purposeful Accent Colors (Blue for Freq, Purple for Phase, Green for Amplitude, Orange for Complex Plane) -->
+        <!-- Application Structure Plan: The SPA is structured as an interactive digital textbook. It uses a single-page scrolling layout divided into four core thematic modules corresponding to the source report's chapters. Each module features a split-pane or stacked layout: theoretical explanation on one side/top, and an interactive "playground" (canvas/chart) on the other. This structure allows users to immediately test and visualize the mathematical concepts they just read about, reinforcing learning through direct manipulation. A sticky navigation bar provides quick jumps between chapters. -->
+        <!-- Visualization & Content Choices: 
+            1. Sine Wave -> Goal: Inform/Change -> Method: Chart.js Line Chart with sliders -> Justification: Allows users to instantly see how A, f, and phi affect the time-domain wave.
+            2. Freq vs Ang Freq -> Goal: Inform -> Method: Custom Canvas rotating dial -> Justification: Visually demonstrates the 2*pi multiplier by showing physical rotation alongside numeric Hz.
+            3. Phase Integration -> Goal: Inform/Relationships -> Method: Dual Chart.js Line Charts (Freq over time, Phase over time) with synchronized crosshair/time scrubber -> Justification: Visually proves that the area under the frequency curve equals the current phase value.
+            4. Euler Formula -> Goal: Inform/Relationships -> Method: Custom Canvas (Phasor Animation) -> Justification: Best way to show a complex 2D rotating vector projecting onto 1D real/imaginary axes. 
+            Libraries: Vanilla JS, Chart.js for standard plots, Native Canvas API for custom animations.
+        -->
+        <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+        */
+
+        body {
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b;
+            scroll-behavior: smooth;
+        }
+
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+
+        .math-block {
+            background-color: #ffffff;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            margin: 1.5rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            font-size: 1.125rem;
+            text-align: center;
+            overflow-x: auto;
+        }
+
+        /* Chart Container Styling as per strict requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            min-height: 250px;
+            max-height: 400px;
+        }
+        
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 30vh;
+                min-height: 200px;
+            }
+        }
+
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-xl font-bold text-brand-800">信号数学基础</span>
+                </div>
+                <div class="hidden md:flex items-center space-x-6">
+                    <a href="#chap1" class="text-sm font-medium text-slate-600 hover:text-brand-500 transition-colors">1. 正弦波</a>
+                    <a href="#chap2" class="text-sm font-medium text-slate-600 hover:text-brand-500 transition-colors">2. 角频率</a>
+                    <a href="#chap3" class="text-sm font-medium text-slate-600 hover:text-brand-500 transition-colors">3. 相位积分</a>
+                    <a href="#chap4" class="text-sm font-medium text-slate-600 hover:text-brand-500 transition-colors">4. 欧拉公式</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header -->
+    <header class="bg-brand-900 text-white py-16 lg:py-24">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight mb-6">信号与系统核心数学基础</h1>
+            <p class="text-lg md:text-xl text-slate-300 font-light leading-relaxed">
+                频率、相位与欧拉公式的交互式探索。本页面从物理运动学与微积分的双重视角，深度解析“频率”、“相位”以及“复指数信号”之间的内在数学逻辑。通过交互式图表，让抽象公式变得清晰可见。
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-24">
+
+        <!-- Chapter 1: Sine Wave -->
+        <section id="chap1" class="scroll-mt-24">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+                <div class="lg:col-span-5 flex flex-col justify-center">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-4 border-b-2 border-brand-500 pb-2 inline-block">篇章一：正弦波的物理与数学建模</h2>
+                    <p class="text-slate-600 mb-4 leading-relaxed">
+                        在探讨复杂的相位与积分关系之前，我们首先需要认识描述周期性振荡最基础的数学工具——<strong>正弦函数</strong>。
+                    </p>
+                    <p class="text-slate-600 mb-2">在时域中，一个标准的正弦波信号可以表示为：</p>
+                    <div class="math-block text-brand-600">
+                        <span class="math-font">y(t) = A &middot; sin(&omega;t + &phi;<sub>0</sub>)</span>
+                    </div>
+                    <ul class="space-y-3 text-sm text-slate-700 mt-4">
+                        <li class="flex items-start"><span class="font-bold text-slate-900 mr-2 min-w-[60px]">y(t)</span> <span><strong>瞬时幅值</strong>。表示系统在时间 <i class="math-font">t</i> 这一刻的具体状态或位置（如电压、位移）。</span></li>
+                        <li class="flex items-start"><span class="font-bold text-accent-green mr-2 min-w-[60px]">A</span> <span><strong>振幅 (Amplitude)</strong>。代表信号波动的最大幅度或峰值能量。</span></li>
+                        <li class="flex items-start"><span class="font-bold text-brand-500 mr-2 min-w-[60px]">&omega;</span> <span><strong>角频率 (Angular Frequency)</strong>。决定了波形振荡的快慢。</span></li>
+                        <li class="flex items-start"><span class="font-bold text-slate-900 mr-2 min-w-[60px]">t</span> <span><strong>时间变量 (Time)</strong>。通常以秒 (s) 为单位。</span></li>
+                        <li class="flex items-start"><span class="font-bold text-brand-700 mr-2 min-w-[60px]">&phi;<sub>0</sub></span> <span><strong>初相位 (Initial Phase)</strong>。表示在 <i class="math-font">t=0</i> 时刻，波形所处的初始角度或“起跑位置”。</span></li>
+                        <li class="flex items-start bg-slate-100 p-2 rounded"><span class="font-bold text-slate-900 mr-2">&omega;t + &phi;<sub>0</sub></span> <span>整体被称为 <i class="math-font">t</i> 时刻的 <strong>总相位</strong> <i class="math-font">&phi;(t)</i>。</span></li>
+                    </ul>
+                </div>
+                
+                <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                    <div class="mb-4">
+                        <h3 class="text-lg font-bold text-slate-800">交互实验室：正弦波形态探索</h3>
+                        <p class="text-xs text-slate-500">滑动下方滑块，观察参数如何实时改变波形。</p>
+                    </div>
+                    
+                    <div class="chart-container grow mb-6">
+                        <canvas id="sineChart"></canvas>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                        <!-- Amplitude Slider -->
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <label class="text-xs font-semibold text-slate-600">振幅 <i class="math-font text-accent-green">A</i></label>
+                                <span id="valA" class="text-xs font-mono text-slate-500">1.0</span>
+                            </div>
+                            <input type="range" id="sliderA" min="0.1" max="2.0" step="0.1" value="1.0">
+                        </div>
+                        <!-- Frequency Slider -->
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <label class="text-xs font-semibold text-slate-600">频率 <i class="math-font text-brand-500">f</i> (Hz)</label>
+                                <span id="valF" class="text-xs font-mono text-slate-500">1.0</span>
+                            </div>
+                            <input type="range" id="sliderF" min="0.1" max="5.0" step="0.1" value="1.0">
+                        </div>
+                        <!-- Phase Slider -->
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <label class="text-xs font-semibold text-slate-600">初相位 <i class="math-font text-brand-700">&phi;<sub>0</sub></i> (rad)</label>
+                                <span id="valPhi" class="text-xs font-mono text-slate-500">0.0</span>
+                            </div>
+                            <input type="range" id="sliderPhi" min="0" max="6.28" step="0.1" value="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chapter 2: Freq vs Angular Freq -->
+        <section id="chap2" class="scroll-mt-24">
+            <div class="bg-white p-8 rounded-3xl shadow-sm border border-slate-200">
+                <div class="text-center max-w-3xl mx-auto mb-10">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-4 inline-block border-b-2 border-brand-500 pb-2">篇章二：频率与角频率的几何转换</h2>
+                    <p class="text-slate-600 leading-relaxed">
+                        为了更直观地描述旋转或振荡的快慢，我们引入了两个紧密相关但单位不同的概念。这里我们将演示弧度的概念以及常数 <i class="math-font">2&pi;</i> 的几何意义。
+                    </p>
+                </div>
+
+                <!-- 新增子节：弧度的由来 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center mb-12 pb-12 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-xl font-bold text-brand-700 mb-4 flex items-center">
+                            <span class="mr-2">📐</span> 弧度 (Radian) 是怎么来的？
+                        </h3>
+                        <p class="text-sm text-slate-600 mb-4 leading-relaxed">
+                            在数学中，我们使用<strong>弧度</strong>作为角度的自然单位，而不是人为规定的度数（360°）。
+                        </p>
+                        <p class="text-sm text-slate-600 mb-4 leading-relaxed">
+                            <strong>原理：</strong>想象把圆的<strong>半径 (Radius)</strong> 剥下来，像柔软的绳子一样贴在圆的边缘上。当这段弧长正好等于一条半径的长度时，这段弧所对应的圆心角，就是 <strong>1 弧度</strong>（约等于 57.3°）。
+                        </p>
+                        <div class="bg-brand-50 p-4 rounded-lg border border-brand-100">
+                            <p class="text-sm text-slate-700">
+                                因为圆的总周长是 <i class="math-font">2&pi; &times; 半径</i>，所以一个完整的圆周正好包含 <i class="math-font">2&pi;</i>（约6.28）段半径的长度。<br>
+                                👉 <strong>结论：1个完整的周期 = <i class="math-font">2&pi;</i> 弧度。</strong>
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="relative w-full aspect-video bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-center overflow-hidden shadow-inner">
+                        <div class="absolute top-3 left-4 text-xs font-semibold text-slate-400">动画演示：1弧度的诞生</div>
+                        <canvas id="radianCanvas" class="w-full h-full max-w-sm"></canvas>
+                    </div>
+                </div>
+
+                <!-- 保持原风格的 3 列布局（调整中间列宽以容纳相量与波形的联动） -->
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-8 items-center">
+                    <!-- 左列：概念卡片 -->
+                    <div class="lg:col-span-1 space-y-6">
+                        <div class="bg-slate-50 p-5 rounded-xl border border-slate-100">
+                            <h4 class="font-bold text-brand-600 mb-2 flex items-center">
+                                <span class="text-2xl mr-2">&#9201;</span> 普通频率 <i class="math-font ml-1">f(t)</i>
+                            </h4>
+                            <p class="text-sm text-slate-600">
+                                <strong>单位：赫兹 (Hz)</strong><br>
+                                单位时间内（通常是1秒）系统完成的完整周期的次数。它是一种“宏观”的计数方式。
+                            </p>
+                        </div>
+                        
+                        <div class="bg-slate-50 p-5 rounded-xl border border-slate-100">
+                            <h4 class="font-bold text-brand-700 mb-2 flex items-center">
+                                <span class="text-2xl mr-2">&#128260;</span> 角频率 <i class="math-font ml-1">&omega;(t)</i>
+                            </h4>
+                            <p class="text-sm text-slate-600">
+                                <strong>单位：弧度每秒 (rad/s)</strong><br>
+                                单位时间内，相位角增加的弧度数。它等价于圆周运动中的角速度。
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 中列：相量旋转与正弦波动画联动 -->
+                    <div class="lg:col-span-2 flex flex-col items-center justify-center">
+                        <div class="relative w-full h-56 mb-6">
+                            <div class="absolute top-0 left-2 text-xs font-semibold text-slate-400 z-10 hidden md:block">动态映射：相量旋转与正弦函数</div>
+                            <canvas id="rotationCanvas" class="absolute top-0 left-0 w-full h-full"></canvas>
+                        </div>
+                        <div class="text-center w-full max-w-sm px-4">
+                            <label class="text-sm font-semibold text-slate-600 block mb-2">调节系统转速</label>
+                            <input type="range" id="sliderRotSpeed" min="0" max="2" step="0.1" value="0.5" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- 右列：推导公式与当前值 -->
+                    <div class="lg:col-span-1 h-full">
+                        <div class="bg-brand-50 p-6 rounded-2xl border border-brand-100 h-full flex flex-col justify-center">
+                            <h3 class="text-lg font-bold text-brand-900 mb-4">核心转换公式推导</h3>
+                            <p class="text-sm text-slate-700 mb-4">
+                                在数学中，一个完整的圆周对应的角度刚好是 <i class="math-font">2&pi;</i> 弧度（约 6.28）。<br><br>
+                                如果系统 1 秒内转了 <i class="math-font">f</i> 圈，且每转 1 圈走过 <i class="math-font">2&pi;</i> 的角度，那么 1 秒内总共走过的角度就是“圈数 &times; 每圈角度”。
+                            </p>
+                            <div class="bg-white py-3 px-4 rounded shadow-sm text-center border border-brand-200">
+                                <span class="math-font text-xl text-brand-700">&omega;(t) = 2&pi; f(t)</span>
+                            </div>
+                            
+                            <div class="mt-6 pt-4 border-t border-brand-200 flex justify-between text-sm">
+                                <div class="text-center">
+                                    <span class="block text-slate-500 mb-1">当前 <i class="math-font">f</i></span>
+                                    <span id="displayF" class="font-bold text-brand-600 text-lg">0.50 Hz</span>
+                                </div>
+                                <div class="text-center">
+                                    <span class="block text-slate-500 mb-1">当前 <i class="math-font">&omega;</i></span>
+                                    <span id="displayW" class="font-bold text-brand-700 text-lg">3.14 rad/s</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chapter 3: Integration -->
+        <section id="chap3" class="scroll-mt-24">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800 mb-4 border-b-2 border-brand-500 pb-2 inline-block">篇章三：相位是频率的积分</h2>
+                    <p class="text-slate-600 mb-4 leading-relaxed">
+                        这是理解信号演化的最核心理念。我们将普通运动学中的“速度与位移”对应到旋转系统中的“角频率与相位”。
+                    </p>
+                    
+                    <h3 class="text-lg font-bold text-slate-800 mt-6 mb-2">微分关系（运动学视角）</h3>
+                    <p class="text-sm text-slate-600 mb-2">正如直线运动中，速度是位移的导数；在旋转系统中，<strong>角频率（角速度）就是相位（角位移）对时间的导数</strong>：</p>
+                    <div class="math-block text-brand-600 py-2">
+                        <span class="math-font">&omega;(t) = d&phi;(t) / dt</span>
+                    </div>
+                    <p class="text-sm text-slate-500 italic mb-6">💡 解释：瞬时角频率 描述的正是总相位在此时此刻的变化率。</p>
+
+                    <h3 class="text-lg font-bold text-slate-800 mt-6 mb-2">积分关系（微积分基本定理）</h3>
+                    <p class="text-sm text-slate-600 mb-2">把上述微分方程反向操作（对时间求积分），我们就得到了相位的积分定义式。代入 <i class="math-font">&omega; = 2&pi;f</i> 后得到终极关系式：</p>
+                    <div class="math-block text-brand-700">
+                        <span class="math-font">&phi;(t) = 2&pi; &int;<sub>0</sub><sup>t</sup> f(&tau;) d&tau; + &phi;(0)</span>
+                    </div>
+                    
+                    <div class="bg-brand-50 p-4 border-l-4 border-brand-500 rounded-r-lg mt-6">
+                        <h4 class="font-bold text-brand-900 mb-1 flex items-center">
+                            <span class="mr-2">🎯</span> 核心结论
+                        </h4>
+                        <p class="text-sm text-brand-800">
+                            频率仅仅告诉你<strong>“现在转得多快”</strong>；<br>
+                            而相位 <i class="math-font">&phi;(t)</i> 告诉你<strong>“由于过去的转动不断累积，现在总共转到了哪个确切的角度位置”</strong>。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="mb-4">
+                        <h3 class="text-lg font-bold text-slate-800">积分可视化：面积即相位</h3>
+                        <p class="text-xs text-slate-500 mb-4">拖动时间轴滑块，观察频率曲线下的累积面积如何等于下方的总相位值。</p>
+                        
+                        <div class="flex items-center space-x-4 mb-4 bg-slate-50 p-3 rounded">
+                            <label class="text-sm font-semibold text-slate-700 whitespace-nowrap">当前时间 <i class="math-font">t</i>:</label>
+                            <input type="range" id="sliderTime" min="0" max="10" step="0.1" value="0" class="w-full">
+                            <span id="displayTime" class="text-sm font-mono font-bold text-slate-600 w-12">0.0s</span>
+                        </div>
+                    </div>
+
+                    <!-- Freq Chart -->
+                    <div class="chart-container mb-2 !h-[25vh] !min-h-[150px]">
+                        <canvas id="freqAreaChart"></canvas>
+                    </div>
+                    <div class="text-center text-xs text-slate-400 mb-4">频率 <i class="math-font">f(t)</i> 恒定为 1 Hz。蓝色阴影区域即为积分。</div>
+
+                    <!-- Phase Chart -->
+                    <div class="chart-container !h-[25vh] !min-h-[150px]">
+                        <canvas id="phaseAccumChart"></canvas>
+                    </div>
+                    <div class="text-center text-xs text-slate-400 mt-2">相位 <i class="math-font">&phi;(t)</i> 随时间线性累加。</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chapter 4: Euler Formula -->
+        <section id="chap4" class="scroll-mt-24 bg-slate-900 text-slate-100 p-8 rounded-3xl shadow-xl overflow-hidden relative">
+            <!-- Decorative background elements -->
+            <div class="absolute top-0 right-0 -mt-16 -mr-16 w-64 h-64 bg-accent-orange opacity-10 rounded-full blur-3xl"></div>
+            <div class="absolute bottom-0 left-0 -mb-16 -ml-16 w-64 h-64 bg-brand-500 opacity-10 rounded-full blur-3xl"></div>
+
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
+                <div>
+                    <h2 class="text-3xl font-bold text-white mb-4 border-b-2 border-accent-orange pb-2 inline-block">篇章四：欧拉公式与解析信号</h2>
+                    <p class="text-slate-300 mb-6 leading-relaxed">
+                        在高等数学与电子工程中，直接处理正弦波往往会导致三角函数运算极其繁琐。数学家们引入了复数与自然底数，实现了一种优雅的数学“降维打击”。
+                    </p>
+
+                    <div class="space-y-6">
+                        <div class="bg-slate-800/50 p-5 rounded-xl border border-slate-700 backdrop-blur-sm">
+                            <h3 class="text-accent-orange font-bold text-lg mb-2">欧拉公式 (Euler's Formula)</h3>
+                            <p class="text-sm text-slate-300 mb-3">当表示连续增长的 <i class="math-font">e</i> 与表示 90 度旋转的虚数单位 <i class="math-font">i</i> 结合，奇迹发生了：</p>
+                            <div class="text-center py-2">
+                                <span class="math-font text-xl text-white">e<sup>i&theta;</sup> = cos(&theta;) + i &middot; sin(&theta;)</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2">它将指数函数与三角函数完美统一。等号左边是一个紧凑的旋转向量，右边是将向量拆解为横坐标（余弦）与纵坐标（正弦）。</p>
+                        </div>
+
+                        <div class="bg-slate-800/50 p-5 rounded-xl border border-slate-700 backdrop-blur-sm">
+                            <h3 class="text-brand-400 font-bold text-lg mb-2">解析信号与相量 (Phasor)</h3>
+                            <p class="text-sm text-slate-300 mb-3">将总相位 <i class="math-font">&phi;(t) = &omega;t + &phi;<sub>0</sub></i> 代入，得到工程常用的解析信号：</p>
+                            <div class="text-center py-2">
+                                <span class="math-font text-xl text-white">z(t) = A &middot; e<sup>i(&omega;t + &phi;<sub>0</sub>)</sup></span>
+                            </div>
+                            <ul class="text-xs text-slate-400 mt-3 space-y-2">
+                                <li>&bull; <strong class="text-white">实部</strong>：<i class="math-font">A cos(&omega;t + &phi;<sub>0</sub>)</i>，真实的余弦波。</li>
+                                <li>&bull; <strong class="text-white">虚部</strong>：<i class="math-font">A sin(&omega;t + &phi;<sub>0</sub>)</i>，真实的正弦波。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-center justify-center">
+                    <div class="w-full max-w-md bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl relative">
+                        <h4 class="text-center text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">复平面旋转向量演示</h4>
+                        
+                        <div class="relative w-full aspect-square bg-slate-900 rounded-xl border border-slate-700 overflow-hidden flex items-center justify-center">
+                            <canvas id="phasorCanvas" width="400" height="400" class="w-full h-full"></canvas>
+                        </div>
+
+                        <div class="mt-6 flex justify-center space-x-4">
+                            <button id="btnPlayPhasor" class="px-6 py-2 bg-accent-orange hover:bg-orange-600 text-white text-sm font-bold rounded-full transition-colors focus:outline-none">
+                                暂停旋转
+                            </button>
+                        </div>
+
+                        <div class="mt-4 text-xs text-slate-400 flex justify-between px-2">
+                            <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-blue-400 mr-1 block"></span> 实部 (Re)</span>
+                            <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-green-400 mr-1 block"></span> 虚部 (Im)</span>
+                            <span class="flex items-center"><span class="w-3 h-3 rounded-full bg-accent-orange mr-1 block"></span> 向量 z(t)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-50 border-t border-slate-200 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center text-slate-500 text-sm">
+            <p>基于《信号与系统核心数学基础》理论模型生成。</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // Global configurations for Chart.js
+            Chart.defaults.font.family = "'Inter', 'system-ui', 'sans-serif'";
+            Chart.defaults.color = '#64748b';
+            
+            // ==========================================
+            // Chapter 1: Sine Wave Logic
+            // ==========================================
+            const ctxSine = document.getElementById('sineChart').getContext('2d');
+            
+            let sineData = { x: [], y: [] };
+            for(let i=0; i<=100; i++) {
+                sineData.x.push(i/10); // time 0 to 10s
+            }
+
+            const sineChart = new Chart(ctxSine, {
+                type: 'line',
+                data: {
+                    labels: sineData.x,
+                    datasets: [{
+                        label: 'y(t) = A·sin(2πft + φ₀)',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 0 },
+                    scales: {
+                        x: { title: { display: true, text: '时间 t (s)' }, grid: { display: false } },
+                        y: { min: -2.5, max: 2.5, title: { display: true, text: '幅值 y(t)' } }
+                    },
+                    plugins: {
+                        tooltip: { enabled: true, intersect: false, mode: 'index' }
+                    }
+                }
+            });
+
+            const sldA = document.getElementById('sliderA');
+            const sldF = document.getElementById('sliderF');
+            const sldPhi = document.getElementById('sliderPhi');
+            
+            function updateSineWave() {
+                const A = parseFloat(sldA.value);
+                const f = parseFloat(sldF.value);
+                const phi = parseFloat(sldPhi.value);
+                
+                document.getElementById('valA').innerText = A.toFixed(1);
+                document.getElementById('valF').innerText = f.toFixed(1);
+                document.getElementById('valPhi').innerText = phi.toFixed(2);
+
+                const omega = 2 * Math.PI * f;
+                const newData = sineData.x.map(t => A * Math.sin(omega * t + phi));
+                
+                sineChart.data.datasets[0].data = newData;
+                sineChart.update();
+            }
+
+            sldA.addEventListener('input', updateSineWave);
+            sldF.addEventListener('input', updateSineWave);
+            sldPhi.addEventListener('input', updateSineWave);
+            
+            // Init
+            updateSineWave();
+
+
+            // ==========================================
+            // Chapter 2.1: Radian Origin Animation
+            // ==========================================
+            const radCanvas = document.getElementById('radianCanvas');
+            const radCtx = radCanvas.getContext('2d');
+            
+            let radAnimProgress = 0; 
+            let radLastTime = performance.now();
+            
+            function resizeRadCanvas() {
+                if(!radCanvas) return;
+                const rect = radCanvas.parentElement.getBoundingClientRect();
+                radCanvas.width = rect.width * window.devicePixelRatio;
+                radCanvas.height = rect.height * window.devicePixelRatio;
+                radCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            }
+            window.addEventListener('resize', resizeRadCanvas);
+            resizeRadCanvas();
+
+            function drawRadianOrigin(time) {
+                const dt = (time - radLastTime) / 1000;
+                radLastTime = time;
+
+                // 循环动画：包裹弧度
+                radAnimProgress += dt * 0.22;
+                if (radAnimProgress > 1) radAnimProgress = 0;
+
+                const rect = radCanvas.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+                const cx = w / 2;
+                const cy = h / 2 + 10;
+                const r = Math.min(w, h) * 0.35;
+
+                radCtx.clearRect(0, 0, w, h);
+
+                // 绘制基础圆
+                radCtx.beginPath();
+                radCtx.arc(cx, cy, r, 0, 2 * Math.PI);
+                radCtx.strokeStyle = '#e2e8f0';
+                radCtx.lineWidth = 2;
+                radCtx.stroke();
+
+                radCtx.beginPath();
+                radCtx.arc(cx, cy, 3, 0, 2 * Math.PI);
+                radCtx.fillStyle = '#64748b';
+                radCtx.fill();
+
+                let wrapRatio = 0; 
+                if (radAnimProgress > 0.2 && radAnimProgress <= 0.5) {
+                    wrapRatio = (radAnimProgress - 0.2) / 0.3;
+                } else if (radAnimProgress > 0.5) {
+                    wrapRatio = 1;
+                }
+
+                // 底层半径指示
+                radCtx.beginPath();
+                radCtx.moveTo(cx, cy);
+                radCtx.lineTo(cx + r, cy);
+                radCtx.strokeStyle = '#94a3b8';
+                radCtx.lineWidth = 2;
+                radCtx.stroke();
+
+                radCtx.beginPath();
+                if (wrapRatio === 0) {
+                    // 初始状态：平放的红色半径
+                    radCtx.moveTo(cx, cy);
+                    radCtx.lineTo(cx + r, cy);
+                    radCtx.strokeStyle = '#ef4444';
+                    radCtx.lineWidth = 3;
+                    radCtx.stroke();
+                    radCtx.fillStyle = '#ef4444';
+                    radCtx.font = 'bold 12px sans-serif';
+                    radCtx.fillText('半径 (r)', cx + r/2 - 15, cy - 10);
+                } else {
+                    // 动态包裹边缘
+                    const currentAngle = wrapRatio * 1; // 1 radian max
+                    radCtx.arc(cx, cy, r, 0, -currentAngle, true); // 逆时针
+                    radCtx.strokeStyle = '#ef4444';
+                    radCtx.lineWidth = 3;
+                    radCtx.stroke();
+                    
+                    // 剩余未包裹的切线段
+                    if (wrapRatio < 1) {
+                        const remainingLen = r * (1 - wrapRatio);
+                        const endX = cx + r * Math.cos(-currentAngle);
+                        const endY = cy + r * Math.sin(-currentAngle);
+                        const tanAngle = -currentAngle - Math.PI/2;
+                        radCtx.beginPath();
+                        radCtx.moveTo(endX, endY);
+                        radCtx.lineTo(endX + remainingLen * Math.cos(tanAngle), endY + remainingLen * Math.sin(tanAngle));
+                        radCtx.strokeStyle = '#ef4444';
+                        radCtx.lineWidth = 3;
+                        radCtx.stroke();
+                    }
+
+                    // 虚线辅助角
+                    radCtx.beginPath();
+                    radCtx.moveTo(cx, cy);
+                    const endX = cx + r * Math.cos(-currentAngle);
+                    const endY = cy + r * Math.sin(-currentAngle);
+                    radCtx.lineTo(endX, endY);
+                    radCtx.strokeStyle = '#cbd5e1';
+                    radCtx.lineWidth = 2;
+                    radCtx.setLineDash([4, 4]);
+                    radCtx.stroke();
+                    radCtx.setLineDash([]);
+
+                    // 标记 1 弧度
+                    if (wrapRatio >= 1) {
+                        radCtx.beginPath();
+                        radCtx.moveTo(cx, cy);
+                        radCtx.arc(cx, cy, r * 0.25, 0, -1, true);
+                        radCtx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+                        radCtx.fill();
+                        
+                        radCtx.fillStyle = '#ef4444';
+                        radCtx.font = 'bold 14px sans-serif';
+                        radCtx.fillText('1 弧度', cx + r*0.3, cy - r*0.2);
+                        
+                        radCtx.font = '12px sans-serif';
+                        radCtx.fillText('弧长 = 半径', cx + r + 10, cy - r*0.5);
+                    }
+                }
+
+                requestAnimationFrame(drawRadianOrigin);
+            }
+            requestAnimationFrame(drawRadianOrigin);
+
+
+            // ==========================================
+            // Chapter 2.2: Rotation & Sine Combo Animation
+            // ==========================================
+            const rotCanvas = document.getElementById('rotationCanvas');
+            const rotCtx = rotCanvas.getContext('2d');
+            const sldRotSpeed = document.getElementById('sliderRotSpeed');
+            const displayF = document.getElementById('displayF');
+            const displayW = document.getElementById('displayW');
+
+            let currentAngle = 0;
+            let lastTime = performance.now();
+            let waveHistory = [];
+            const maxHistory = 150;
+
+            function resizeRotCanvas() {
+                if(!rotCanvas) return;
+                const rect = rotCanvas.parentElement.getBoundingClientRect();
+                rotCanvas.width = rect.width * window.devicePixelRatio;
+                rotCanvas.height = rect.height * window.devicePixelRatio;
+                rotCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            }
+            window.addEventListener('resize', resizeRotCanvas);
+            resizeRotCanvas();
+
+            function drawRotation(time) {
+                const dt = (time - lastTime) / 1000;
+                lastTime = time;
+
+                const f = parseFloat(sldRotSpeed.value);
+                const omega = 2 * Math.PI * f;
+                
+                displayF.innerText = f.toFixed(2) + ' Hz';
+                displayW.innerText = omega.toFixed(2) + ' rad/s';
+
+                currentAngle += omega * dt;
+                
+                const rect = rotCanvas.getBoundingClientRect();
+                const w = rect.width;
+                const h = rect.height;
+                
+                // 划分区域：左侧圆圈，右侧波形
+                const circleAreaWidth = Math.min(w * 0.35, 120);
+                const cx = circleAreaWidth / 2 + 10;
+                const cy = h / 2;
+                const r = Math.min(cx - 20, cy - 20);
+                
+                const waveStartX = circleAreaWidth + 20;
+                const waveWidth = w - waveStartX - 10;
+
+                rotCtx.clearRect(0, 0, w, h);
+
+                // 计算相量端点 (使用 -currentAngle 匹配数学坐标系逆时针旋转)
+                const px = cx + r * Math.cos(-currentAngle);
+                const py = cy + r * Math.sin(-currentAngle);
+
+                // 记录波形高度历史
+                if (omega > 0) {
+                     waveHistory.unshift(py);
+                     if (waveHistory.length > maxHistory) waveHistory.pop();
+                }
+
+                // 1. 绘制左侧旋转区域
+                rotCtx.beginPath();
+                rotCtx.moveTo(10, cy); rotCtx.lineTo(circleAreaWidth, cy); // x轴
+                rotCtx.moveTo(cx, cy - r - 10); rotCtx.lineTo(cx, cy + r + 10); // y轴
+                rotCtx.strokeStyle = '#e2e8f0';
+                rotCtx.lineWidth = 1;
+                rotCtx.stroke();
+
+                rotCtx.beginPath();
+                rotCtx.arc(cx, cy, r, 0, 2 * Math.PI);
+                rotCtx.strokeStyle = '#cbd5e1';
+                rotCtx.setLineDash([4, 4]);
+                rotCtx.stroke();
+                rotCtx.setLineDash([]);
+
+                rotCtx.beginPath();
+                rotCtx.moveTo(cx, cy);
+                rotCtx.lineTo(px, py);
+                rotCtx.strokeStyle = '#8b5cf6';
+                rotCtx.lineWidth = 2;
+                rotCtx.stroke();
+                
+                rotCtx.beginPath();
+                rotCtx.arc(px, py, 4, 0, 2 * Math.PI);
+                rotCtx.fillStyle = '#3b82f6';
+                rotCtx.fill();
+
+                // 2. 绘制右侧波形区域
+                rotCtx.beginPath();
+                rotCtx.moveTo(waveStartX, cy);
+                rotCtx.lineTo(waveStartX + waveWidth, cy);
+                rotCtx.strokeStyle = '#e2e8f0';
+                rotCtx.lineWidth = 1;
+                rotCtx.stroke();
+
+                if (waveHistory.length > 0) {
+                    rotCtx.beginPath();
+                    for(let i = 0; i < waveHistory.length; i++) {
+                        const x = waveStartX + (i / maxHistory) * waveWidth;
+                        const y = waveHistory[i];
+                        if (i === 0) rotCtx.moveTo(x, y);
+                        else rotCtx.lineTo(x, y);
+                    }
+                    rotCtx.strokeStyle = '#3b82f6'; // Blue
+                    rotCtx.lineWidth = 2;
+                    rotCtx.stroke();
+                }
+
+                // 3. 绘制相量到波形的辅助映射线
+                rotCtx.beginPath();
+                rotCtx.moveTo(px, py);
+                rotCtx.lineTo(waveStartX, py);
+                rotCtx.strokeStyle = 'rgba(139, 92, 246, 0.4)'; // Purple translucent
+                rotCtx.setLineDash([3, 3]);
+                rotCtx.lineWidth = 1;
+                rotCtx.stroke();
+                rotCtx.setLineDash([]);
+                
+                rotCtx.beginPath();
+                rotCtx.arc(waveStartX, py, 4, 0, 2*Math.PI);
+                rotCtx.fillStyle = '#8b5cf6';
+                rotCtx.fill();
+
+                requestAnimationFrame(drawRotation);
+            }
+            requestAnimationFrame(drawRotation);
+
+
+            // ==========================================
+            // Chapter 3: Integration Area Charts
+            // ==========================================
+            const ctxFreq = document.getElementById('freqAreaChart').getContext('2d');
+            const ctxPhase = document.getElementById('phaseAccumChart').getContext('2d');
+            const sldTime = document.getElementById('sliderTime');
+            const displayTime = document.getElementById('displayTime');
+
+            const totalTime = 10;
+            const step = 0.1;
+            let timeLabels = [];
+            let freqDataFull = [];
+            let phaseDataFull = [];
+            const constantFreq = 1; // 1 Hz for simplicity
+            const constantOmega = 2 * Math.PI * constantFreq;
+
+            for(let t=0; t<=totalTime; t+=step) {
+                timeLabels.push(t.toFixed(1));
+                freqDataFull.push(constantFreq);
+                phaseDataFull.push(constantOmega * t); // Integral: phi = omega * t
+            }
+
+            // Freq Chart
+            const freqChart = new Chart(ctxFreq, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: '频率 f(t) = 1 Hz',
+                        data: freqDataFull,
+                        borderColor: '#cbd5e1',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false
+                    },
+                    {
+                        label: '积分区域 (已累积)',
+                        data: [], // Will be filled dynamically
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)', // Blue shadow
+                        borderColor: '#3b82f6',
+                        borderWidth: 2,
+                        fill: true,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 0 },
+                    scales: {
+                        x: { display: true },
+                        y: { min: 0, max: 2, display: true }
+                    },
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                }
+            });
+
+            // Phase Chart
+            const phaseChart = new Chart(ctxPhase, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [{
+                        label: '总相位 φ(t)',
+                        data: phaseDataFull,
+                        borderColor: '#cbd5e1',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false
+                    },
+                    {
+                        label: '当前相位',
+                        data: [], // Dynamic
+                        borderColor: '#8b5cf6', // Purple
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        fill: false
+                    },
+                    {
+                        label: '当前点',
+                        data: [],
+                        backgroundColor: '#8b5cf6',
+                        borderColor: '#fff',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        type: 'scatter'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 0 },
+                    scales: {
+                        x: { title: { display: true, text: '时间 t (s)' } },
+                        y: { min: 0, max: constantOmega * totalTime, title: { display: true, text: '相位 (rad)' } }
+                    },
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                }
+            });
+
+            function updateIntegrationCharts() {
+                const tVal = parseFloat(sldTime.value);
+                displayTime.innerText = tVal.toFixed(1) + 's';
+
+                const index = Math.round(tVal / step);
+
+                // Update Freq Chart (Area)
+                const areaData = new Array(timeLabels.length).fill(null);
+                for(let i=0; i<=index; i++) areaData[i] = constantFreq;
+                freqChart.data.datasets[1].data = areaData;
+                freqChart.update();
+
+                // Update Phase Chart (Line up to T)
+                const accumData = new Array(timeLabels.length).fill(null);
+                for(let i=0; i<=index; i++) accumData[i] = phaseDataFull[i];
+                
+                const pointData = new Array(timeLabels.length).fill(null);
+                if(index >= 0 && index < pointData.length) pointData[index] = phaseDataFull[index];
+
+                phaseChart.data.datasets[1].data = accumData;
+                phaseChart.data.datasets[2].data = pointData;
+                phaseChart.update();
+            }
+
+            sldTime.addEventListener('input', updateIntegrationCharts);
+            updateIntegrationCharts(); // Init
+
+
+            // ==========================================
+            // Chapter 4: Euler Phasor Canvas
+            // ==========================================
+            const pCanvas = document.getElementById('phasorCanvas');
+            const pCtx = pCanvas.getContext('2d');
+            const btnPlay = document.getElementById('btnPlayPhasor');
+            
+            let isPhasorPlaying = true;
+            let pAngle = 0;
+            let pLastTime = performance.now();
+            const pSpeed = 1.5; // rad/s
+
+            btnPlay.addEventListener('click', () => {
+                isPhasorPlaying = !isPhasorPlaying;
+                btnPlay.innerText = isPhasorPlaying ? '暂停旋转' : '继续旋转';
+                btnPlay.className = isPhasorPlaying 
+                    ? 'px-6 py-2 bg-accent-orange hover:bg-orange-600 text-white text-sm font-bold rounded-full transition-colors focus:outline-none'
+                    : 'px-6 py-2 bg-slate-600 hover:bg-slate-500 text-white text-sm font-bold rounded-full transition-colors focus:outline-none';
+                if(isPhasorPlaying) pLastTime = performance.now();
+            });
+
+            function drawPhasor(time) {
+                if(isPhasorPlaying) {
+                    const dt = (time - pLastTime) / 1000;
+                    pAngle -= pSpeed * dt; // Negative for standard counter-clockwise math convention in inverted canvas Y
+                    pLastTime = time;
+                }
+
+                pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+                
+                const cx = pCanvas.width / 2;
+                const cy = pCanvas.height / 2;
+                const radius = 120;
+
+                // Axes
+                pCtx.beginPath();
+                pCtx.moveTo(20, cy); pCtx.lineTo(pCanvas.width-20, cy); // Real
+                pCtx.moveTo(cx, 20); pCtx.lineTo(cx, pCanvas.height-20); // Imag
+                pCtx.strokeStyle = '#475569';
+                pCtx.lineWidth = 1;
+                pCtx.stroke();
+                
+                // Axis Labels
+                pCtx.fillStyle = '#94a3b8';
+                pCtx.font = '12px sans-serif';
+                pCtx.fillText('Re', pCanvas.width - 30, cy - 10);
+                pCtx.fillText('Im', cx + 10, 30);
+
+                // Unit Circle
+                pCtx.beginPath();
+                pCtx.arc(cx, cy, radius, 0, 2 * Math.PI);
+                pCtx.strokeStyle = '#334155';
+                pCtx.setLineDash([5, 5]);
+                pCtx.stroke();
+                pCtx.setLineDash([]);
+
+                // Vector Math
+                // Canvas Y is down, so for standard math (CCW rotation), sin is inverted physically on screen.
+                const px = cx + radius * Math.cos(pAngle);
+                const py = cy + radius * Math.sin(pAngle);
+
+                // Draw Projections (Dashed lines)
+                pCtx.beginPath();
+                pCtx.moveTo(px, py); pCtx.lineTo(px, cy); // To Real axis
+                pCtx.moveTo(px, py); pCtx.lineTo(cx, py); // To Imag axis
+                pCtx.strokeStyle = '#64748b';
+                pCtx.setLineDash([3, 3]);
+                pCtx.stroke();
+                pCtx.setLineDash([]);
+
+                // Draw Real Part Vector (Cosine) - Blue
+                pCtx.beginPath();
+                pCtx.moveTo(cx, cy);
+                pCtx.lineTo(px, cy);
+                pCtx.strokeStyle = '#60a5fa'; // Blue-400
+                pCtx.lineWidth = 4;
+                pCtx.stroke();
+
+                // Draw Imag Part Vector (Sine) - Green
+                pCtx.beginPath();
+                pCtx.moveTo(cx, cy);
+                pCtx.lineTo(cx, py);
+                pCtx.strokeStyle = '#4ade80'; // Green-400
+                pCtx.lineWidth = 4;
+                pCtx.stroke();
+
+                // Draw Main Vector z(t) - Orange
+                pCtx.beginPath();
+                pCtx.moveTo(cx, cy);
+                pCtx.lineTo(px, py);
+                pCtx.strokeStyle = '#f59e0b'; // Orange
+                pCtx.lineWidth = 3;
+                pCtx.stroke();
+
+                // Draw Tip Point
+                pCtx.beginPath();
+                pCtx.arc(px, py, 6, 0, 2 * Math.PI);
+                pCtx.fillStyle = '#fcd34d';
+                pCtx.fill();
+
+                requestAnimationFrame(drawPhasor);
+            }
+            requestAnimationFrame(drawPhasor);
+
+        });
+    </script>
+</body>
+</html>
