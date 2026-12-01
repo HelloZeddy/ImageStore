@@ -1,0 +1,880 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自激振荡与米勒补偿（Miller Cap）时序与公式交互图解</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #273549;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      padding: 24px 16px 64px;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      font-size: 1.9rem;
+      color: #fff;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+    header p { color: var(--muted); font-size: 0.98rem; }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    }
+    .section h2 {
+      font-size: 1.3rem;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section h3 {
+      font-size: 1.05rem;
+      color: #fff;
+      margin: 16px 0 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-top: 12px;
+    }
+    .box {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .tag-red { background: rgba(248,113,113,0.18); color: var(--red); border: 1px solid rgba(248,113,113,0.4); }
+    .tag-green { background: rgba(74,222,128,0.18); color: var(--green); border: 1px solid rgba(74,222,128,0.4); }
+    .tag-amber { background: rgba(251,191,36,0.18); color: var(--amber); border: 1px solid rgba(251,191,36,0.4); }
+    .tag-blue { background: rgba(56,189,248,0.18); color: var(--accent); border: 1px solid rgba(56,189,248,0.4); }
+
+    /* 数学公式排版 */
+    .math-block {
+      background: #0b1220;
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin: 12px 0;
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-size: 1.08rem;
+      color: #f8fafc;
+      overflow-x: auto;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 4px;
+      font-size: 0.95em;
+    }
+    .frac .num { border-bottom: 1px solid #cbd5e1; padding: 0 4px 2px; }
+    .frac .den { padding: 2px 4px 0; }
+    .sub { font-size: 0.72em; vertical-align: sub; }
+    .sup { font-size: 0.72em; vertical-align: super; }
+
+    /* 交互控制栏 */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .btn {
+      background: var(--card-light);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn:hover { border-color: var(--accent); color: #fff; }
+    .btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .slider-panel {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .slider-group {
+      flex: 1;
+      min-width: 260px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .slider-group input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .metric-card {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .metric-card .label { font-size: 0.78rem; color: var(--muted); }
+    .metric-card .val { font-size: 1.12rem; font-weight: 700; margin-top: 2px; }
+
+    canvas {
+      width: 100%;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: block;
+    }
+    .caption {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    ul { padding-left: 20px; margin-top: 6px; }
+    li { margin-bottom: 6px; }
+    strong { color: #fff; }
+    code {
+      background: #0b1220;
+      color: var(--amber);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>自激振荡与米勒补偿（Miller Cap）时序与公式交互图解</h1>
+      <p>结合 <code>gyro_sense_adc_ota_core</code> 中的 CMFB 闭环与米勒电容 <code>XC0 / XC1</code>，从时域波形与频域公式彻底理解环路稳定性</p>
+    </header>
+
+    <!-- 第一部分：先澄清两个反相器的假设 -->
+    <section class="section">
+      <h2>1. 严谨前提：为什么“两个纯反相器”不会振荡，而“两级负反馈”会？</h2>
+      <div class="grid-2">
+        <div class="box">
+          <span class="tag tag-amber">情况 A：两个纯反相器直接闭环</span>
+          <svg viewBox="0 0 360 110" width="100%" style="background:#0b1220;border-radius:8px;margin:8px 0;">
+            <path d="M 35 55 L 70 55" stroke="#94a3b8" stroke-width="2" fill="none"/>
+            <polygon points="70,35 70,75 115,55" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
+            <circle cx="121" cy="55" r="5" fill="#0b1220" stroke="#fbbf24" stroke-width="2"/>
+            <text x="76" y="59" fill="#fbbf24" font-size="11">INV1</text>
+
+            <path d="M 126 55 L 185 55" stroke="#94a3b8" stroke-width="2" fill="none"/>
+            <text x="142" y="45" fill="#e2e8f0" font-size="11">节点 A</text>
+
+            <polygon points="185,35 185,75 230,55" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
+            <circle cx="236" cy="55" r="5" fill="#0b1220" stroke="#fbbf24" stroke-width="2"/>
+            <text x="191" y="59" fill="#fbbf24" font-size="11">INV2</text>
+
+            <path d="M 241 55 L 310 55" stroke="#94a3b8" stroke-width="2" fill="none"/>
+            <text x="260" y="45" fill="#e2e8f0" font-size="11">OUT</text>
+            <path d="M 285 55 L 285 95 L 35 95 L 35 55" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5,3" fill="none"/>
+            <text x="112" y="89" fill="#fbbf24" font-size="11">2次反相 = 直流正反馈（锁存器）</text>
+          </svg>
+          <p style="font-size:0.92rem;">
+            2 次反相 = <strong>直流正反馈</strong>。只要节点 A 有一点点向上扰动，绕一圈回来继续往上推，瞬间死锁在 <code>AVDD / AVSS</code>，形成 <strong>SRAM 锁存器（Latch）</strong>，不会来回振荡。
+          </p>
+        </div>
+
+        <div class="box">
+          <span class="tag tag-red">情况 B：两级运放负反馈闭环（如 CMFB）</span>
+          <svg viewBox="0 0 360 110" width="100%" style="background:#0b1220;border-radius:8px;margin:8px 0;">
+            <circle cx="38" cy="55" r="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+            <text x="34" y="59" fill="#38bdf8" font-size="14">Σ</text>
+            <text x="10" y="47" fill="#4ade80" font-size="11">+</text>
+            <text x="44" y="80" fill="#f87171" font-size="13">-</text>
+            <path d="M 10 55 L 26 55" stroke="#4ade80" stroke-width="2"/>
+
+            <rect x="70" y="37" width="66" height="36" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+            <text x="79" y="59" fill="#38bdf8" font-size="11">第1级(R1C1)</text>
+            <path d="M 50 55 L 70 55" stroke="#94a3b8" stroke-width="2"/>
+
+            <path d="M 136 55 L 185 55" stroke="#94a3b8" stroke-width="2"/>
+            <text x="144" y="45" fill="#e2e8f0" font-size="11">节点 A</text>
+
+            <rect x="185" y="37" width="66" height="36" rx="6" fill="#1e293b" stroke="#c084fc" stroke-width="2"/>
+            <text x="194" y="59" fill="#c084fc" font-size="11">第2级(R2C2)</text>
+
+            <path d="M 251 55 L 325 55" stroke="#94a3b8" stroke-width="2"/>
+            <text x="292" y="45" fill="#e2e8f0" font-size="11">OUT(B)</text>
+            <path d="M 280 55 L 280 95 L 38 95 L 38 67" stroke="#f87171" stroke-width="2" fill="none"/>
+            <text x="95" y="89" fill="#f87171" font-size="11">直流负反馈(-180°) + 两级电容滞后</text>
+          </svg>
+          <p style="font-size:0.92rem;">
+            通过差分输入端选好极性，环路在直流是<strong>负反馈（天然自带 -180°）</strong>。但两级电容在高频下会带来<strong>额外的相位滞后</strong>，一旦额外滞后再凑够 -180°，总相移达 -360°（等价于 0°），负反馈就叛变成了<strong>正反馈</strong>，引发自激振荡！
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第二部分：交互式时序图与波特图仿真 -->
+    <section class="section">
+      <h2>2. 交互式时序图 &amp; 频域波特图实时仿真</h2>
+      <p style="color:var(--muted);font-size:0.93rem;margin-bottom:14px;">
+        点击下方按钮切换三种典型场景，或者直接拖动 <strong>米勒电容 C<sub>m</sub></strong> 滑块，观察时域波形（节点 A 与输出 OUT）和频域极点分裂的实时变化。
+      </p>
+
+      <div class="controls">
+        <button class="btn" id="btnLatch" onclick="setMode('latch')">场景 1：两个纯反相器（死锁）</button>
+        <button class="btn active" id="btnUncomp" onclick="setMode('uncomp')">场景 2：未加米勒电容（C<sub>m</sub> = 0，自激振荡）</button>
+        <button class="btn" id="btnMiller" onclick="setMode('miller')">场景 3：加入米勒电容（C<sub>m</sub> = 2.0 pF，稳定）</button>
+      </div>
+
+      <div class="slider-panel" id="sliderPanel">
+        <div class="slider-group">
+          <label for="cmSlider" style="font-weight:600;white-space:nowrap;">米勒电容 C<sub>m</sub>：</label>
+          <input type="range" id="cmSlider" min="0" max="4.0" step="0.05" value="0" oninput="onSliderChange(this.value)" />
+          <span id="cmVal" style="font-weight:700;color:var(--accent);min-width:65px;">0.00 pF</span>
+        </div>
+        <div style="font-size:0.84rem;color:var(--muted);">
+          仿真参数：g<sub>m1</sub>=0.2mS, R<sub>1</sub>=200kΩ, C<sub>1</sub>=0.2pF | g<sub>m2</sub>=1.0mS, R<sub>2</sub>=50kΩ, C<sub>2</sub>=1.0pF（A<sub>0</sub>=66dB）
+        </div>
+      </div>
+
+      <div class="metrics" id="metricsBar">
+        <div class="metric-card">
+          <div class="label">主极点 f<sub>p1</sub>（节点 A）</div>
+          <div class="val" id="mFp1" style="color:var(--accent);">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">次极点 f<sub>p2</sub>（节点 B）</div>
+          <div class="val" id="mFp2" style="color:var(--purple);">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">单位增益带宽 f<sub>u</sub></div>
+          <div class="val" id="mFu" style="color:#fff;">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">相位裕度 PM</div>
+          <div class="val" id="mPM">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">系统状态</div>
+          <div class="val" id="mState">--</div>
+        </div>
+      </div>
+
+      <canvas id="timeCanvas" width="1020" height="330"></canvas>
+      <div class="caption" id="timeCaption"></div>
+
+      <div style="margin-top:18px;" id="bodeWrap">
+        <canvas id="bodeCanvas" width="1020" height="270"></canvas>
+        <div class="caption">
+          上图为环路增益的<strong>波特图（幅频 + 相频）</strong>：拖动 C<sub>m</sub> 滑块时，留意观察 <strong>f<sub>p1</sub> 向左（低频）移动</strong>、<strong>f<sub>p2</sub> 向右（高频）移动</strong>，这就是著名的<strong>极点分裂（Pole Splitting）</strong>。
+        </div>
+      </div>
+    </section>
+
+    <!-- 第三部分：相位变化的公式与原因 -->
+    <section class="section">
+      <h2>3. 相位变化的数学公式与物理原因（为什么会“慢半拍”？）</h2>
+
+      <h3>① 物理原因：电容充放电的“惯性”</h3>
+      <p>
+        每个放大级的输出节点都有等效输出电阻 <code>R</code> 和对地寄生电容 <code>C</code>。输入电流变化时，电容电压 <code>V = Q / C</code> 不能瞬间跳变，必须通过电阻慢慢充放电（时间常数 <code>τ = RC</code>）。信号频率 <code>ω</code> 越高，电容越来不及跟上，输出波形就会在时间上<strong>滞后</strong>于输入波形——在频域上就表现为<strong>负相移（相位滞后）</strong>。
+      </p>
+
+      <h3>② 单级 RC 极点的传递函数与相位公式</h3>
+      <div class="math-block">
+        H<span class="sub">1</span>(jω) =
+        <span class="frac"><span class="num">A<span class="sub">1</span></span><span class="den">1 + j (ω / ω<span class="sub">p1</span>)</span></span>
+        &nbsp;&nbsp;,&nbsp;&nbsp; 其中极点角频率 &nbsp;
+        ω<span class="sub">p1</span> = <span class="frac"><span class="num">1</span><span class="den">R<span class="sub">1</span> C<span class="sub">1</span></span></span>
+      </div>
+      <div class="math-block">
+        单级相位滞后：&nbsp;
+        φ<span class="sub">1</span>(ω) = &minus;arctan<span style="font-size:1.2em;">(</span><span class="frac"><span class="num">ω</span><span class="den">ω<span class="sub">p1</span></span></span><span style="font-size:1.2em;">)</span>
+        &nbsp;&nbsp;⇒&nbsp;&nbsp;
+        <span style="color:var(--muted);font-size:0.92rem;">
+          ω ≪ ω<span class="sub">p1</span> 时 ≈ 0°；&nbsp;
+          ω = ω<span class="sub">p1</span> 时 = &minus;45°；&nbsp;
+          ω ≫ ω<span class="sub">p1</span> 时 → &minus;90°
+        </span>
+      </div>
+
+      <h3>③ 两级串联时的总相移与自激振荡判据（巴克豪森准则）</h3>
+      <div class="math-block">
+        环路增益：&nbsp;
+        T(jω) = <span class="frac"><span class="num">A<span class="sub">1</span> A<span class="sub">2</span></span><span class="den">(1 + j ω/ω<span class="sub">p1</span>)(1 + j ω/ω<span class="sub">p2</span>)</span></span>
+      </div>
+      <div class="math-block">
+        额外相位滞后：&nbsp;
+        φ<span class="sub">extra</span>(ω) = &minus;arctan<span style="font-size:1.15em;">(</span><span class="frac"><span class="num">ω</span><span class="den">ω<span class="sub">p1</span></span></span><span style="font-size:1.15em;">)</span>
+        &minus; arctan<span style="font-size:1.15em;">(</span><span class="frac"><span class="num">ω</span><span class="den">ω<span class="sub">p2</span></span></span><span style="font-size:1.15em;">)</span>
+        &nbsp;→&nbsp; 高频极限达 <strong style="color:var(--red);">&minus;180°</strong>
+      </div>
+      <div class="math-block">
+        相位裕度（Phase Margin）：&nbsp;
+        PM = 180° + φ<span class="sub">extra</span>(ω<span class="sub">u</span>)
+        &nbsp;&nbsp;（其中 ω<span class="sub">u</span> 为 |T(jω<span class="sub">u</span>)| = 1 时的单位增益频率）
+      </div>
+      <ul>
+        <li><strong>为什么未补偿时会振荡？</strong> 未加米勒电容时，<code>ω<sub>p1</sub></code> 与 <code>ω<sub>p2</sub></code> 都很靠近，而直流增益 <code>A<sub>1</sub>A<sub>2</sub></code> 很大，导致增益降到 1 时的频率 <code>ω<sub>u</sub></code> 远远大于 <code>ω<sub>p1</sub></code> 和 <code>ω<sub>p2</sub></code>。此时两级各贡献接近 <code>-90°</code> 滞后（再叠加微小寄生第三极点），<code>PM ≤ 0°</code>，负反馈在高频彻底翻转成正反馈且增益 ≥ 1，电路发生<strong>自激振荡</strong>。</li>
+      </ul>
+    </section>
+
+    <!-- 第四部分：加入米勒电容后的公式与物理原因 -->
+    <section class="section">
+      <h2>4. 加入米勒电容 C<sub>m</sub> 后的公式推导与物理原因（极点分裂）</h2>
+
+      <svg viewBox="0 0 720 155" width="100%" style="background:#0b1220;border-radius:10px;margin:8px 0 14px;">
+        <!-- 第1级 -->
+        <rect x="30" y="65" width="120" height="50" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="48" y="88" fill="#38bdf8" font-size="13" font-weight="600">第 1 级 (gm1)</text>
+        <text x="53" y="105" fill="#94a3b8" font-size="11">R1, C1 (节点 A)</text>
+
+        <!-- 节点 A -->
+        <line x1="150" y1="90" x2="290" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+        <circle cx="220" cy="90" r="4.5" fill="#38bdf8"/>
+        <text x="195" y="114" fill="#38bdf8" font-size="12" font-weight="600">节点 A (CMFB)</text>
+
+        <!-- 第2级 -->
+        <rect x="290" y="65" width="140" height="50" rx="8" fill="#1e293b" stroke="#c084fc" stroke-width="2"/>
+        <text x="305" y="88" fill="#c084fc" font-size="13" font-weight="600">第 2 级 (-gm2)</text>
+        <text x="313" y="105" fill="#94a3b8" font-size="11">R2, C2 (反相级)</text>
+
+        <!-- 节点 B -->
+        <line x1="430" y1="90" x2="580" y2="90" stroke="#e2e8f0" stroke-width="2"/>
+        <circle cx="500" cy="90" r="4.5" fill="#4ade80"/>
+        <text x="470" y="114" fill="#4ade80" font-size="12" font-weight="600">节点 B (OUT_P/N)</text>
+
+        <!-- 米勒电容 Cm -->
+        <path d="M 220 90 L 220 30 L 348 30" stroke="#4ade80" stroke-width="2.5" fill="none"/>
+        <line x1="348" y1="15" x2="348" y2="45" stroke="#4ade80" stroke-width="3"/>
+        <line x1="362" y1="15" x2="362" y2="45" stroke="#4ade80" stroke-width="3"/>
+        <path d="M 362 30 L 500 30 L 500 90" stroke="#4ade80" stroke-width="2.5" fill="none"/>
+        <text x="310" y="14" fill="#4ade80" font-size="12" font-weight="700">米勒电容 Cm (网表 XC0 / XC1)</text>
+
+        <!-- 标注 -->
+        <text x="588" y="86" fill="#4ade80" font-size="12">OUT</text>
+        <text x="588" y="103" fill="#94a3b8" font-size="11">反馈回输入</text>
+      </svg>
+
+      <p>
+        在第 2 级反相放大器的输入（节点 A）与输出（节点 B）之间跨接米勒电容 <code>C<sub>m</sub></code> 后，根据两节点 KCL 方程求解闭环极点，原本靠得很近的两个极点会被瞬间<strong>撕裂开（Pole Splitting）</strong>：
+      </p>
+
+      <div class="grid-2">
+        <div class="box">
+          <span class="tag tag-blue">效果 1：主极点被拉向极低频（节点 A 变慢）</span>
+          <div class="math-block">
+            ω<span class="sub">p1,new</span> ≈
+            <span class="frac"><span class="num">1</span><span class="den">R<span class="sub">1</span> (1 + g<span class="sub">m2</span> R<span class="sub">2</span>) C<span class="sub">m</span></span></span>
+            ≈ <span class="frac"><span class="num">1</span><span class="den">g<span class="sub">m2</span> R<span class="sub">1</span> R<span class="sub">2</span> C<span class="sub">m</span></span></span>
+          </div>
+          <p style="font-size:0.9rem;">
+            <strong>物理原因（米勒放大效应）</strong>：第 2 级是反相放大器（增益 <code>-A<sub>2</sub> = -g<sub>m2</sub>R<sub>2</sub></code>）。节点 A 只要动 <code>1 mV</code>，节点 B 就反向猛冲 <code>A<sub>2</sub> mV</code>，跨在两端的 <code>C<sub>m</sub></code> 承受了 <code>(1 + A<sub>2</sub>)</code> 倍的压差，从节点 A 抽走 <code>(1 + A<sub>2</sub>)</code> 倍的电流！在节点 A 看来，小电容 <code>C<sub>m</sub></code> 膨胀成了 <strong>(1 + A<sub>2</sub>)C<sub>m</sub></strong>，强行让环路增益在很低频率就开始滚降，把单位增益带宽压低到 <code>ω<sub>u</sub> ≈ g<sub>m1</sub> / C<sub>m</sub></code>。
+          </p>
+        </div>
+
+        <div class="box">
+          <span class="tag tag-green">效果 2：次极点被推向极高频（节点 B 变快）</span>
+          <div class="math-block">
+            ω<span class="sub">p2,new</span> ≈
+            <span class="frac"><span class="num">g<span class="sub">m2</span> C<span class="sub">m</span></span><span class="den">C<span class="sub">1</span> C<span class="sub">2</span> + C<span class="sub">m</span>(C<span class="sub">1</span> + C<span class="sub">2</span>)</span></span>
+            ≈ <span class="frac"><span class="num">g<span class="sub">m2</span></span><span class="den">C<span class="sub">2</span></span></span>
+          </div>
+          <p style="font-size:0.9rem;">
+            <strong>物理原因（高频二极管化）</strong>：在高频段，电容 <code>C<sub>m</sub></code> 的容抗 <code>1/(ωC<sub>m</sub>)</code> 变得极小，相当于把第 2 级晶体管的栅极（节点 A）和漏极（节点 B）<strong>交流短接</strong>成了二极管接法！输出阻抗从高阻 <code>R<sub>2</sub></code> 暴跌至极低的 <code>1 / g<sub>m2</sub></code>，充电速度瞬间提升几十倍，节点 B 的滞后被远远踢到 <code>ω<sub>u</sub></code> 之外！
+          </p>
+        </div>
+      </div>
+
+      <div class="box" style="margin-top:16px;border-color:rgba(251,191,36,0.4);">
+        <span class="tag tag-amber">进阶彩蛋：右半平面零点（RHP Zero）与你网表第一级的调零电阻</span>
+        <div class="math-block" style="border-left-color:var(--amber);">
+          ω<span class="sub">z</span> = +<span class="frac"><span class="num">g<span class="sub">m2</span></span><span class="den">C<span class="sub">m</span></span></span>
+          &nbsp;&nbsp;（高频前馈通路导致：增益不降反升，但相位继续滞后 &minus;90°！）
+        </div>
+        <p style="font-size:0.9rem;">
+          因为 <code>C<sub>m</sub></code> 在极高频下直接把节点 A 的信号<strong>同相直通</strong>到节点 B，绕过了第 2 级的反相放大，引入了一个破坏相位裕度的<strong>右半平面零点（RHP Zero）</strong>。
+          只要保证 <code>g<sub>m2</sub></code> 足够大（如第二级 OTA 的 CMFB 环路），<code>ω<sub>z</sub></code> 就会远高于 <code>ω<sub>u</sub></code>；而在你网表的第一级两级运放（<code>gyro_sense_adc_int_core</code>）里，设计师特意在米勒电容旁边串联了可编程电阻 <code>XRmp / XRmn</code>，就是用来把这个右半平面零点拉到无穷大甚至左半平面（抵消次极点）的！
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ================= 物理电路参数 =================
+    const gm1 = 0.2e-3;   // 0.2 mS
+    const R1  = 200e3;    // 200 kOhm -> A1 = 40
+    const C1  = 0.2e-12;  // 0.2 pF
+    const gm2 = 1.0e-3;   // 1.0 mS
+    const R2  = 50e3;     // 50 kOhm  -> A2 = 50 (A0 = 2000 = 66 dB)
+    const C2  = 1.0e-12;  // 1.0 pF
+    const fp3 = 350e6;    // 350 MHz 寄生第三极点（让未补偿时真实发生自激振荡）
+    const tau3 = 1 / (2 * Math.PI * fp3);
+
+    let currentMode = 'uncomp'; // 'latch' | 'uncomp' | 'miller'
+    let Cm_pF = 0.0;
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('btnLatch').classList.toggle('active', mode === 'latch');
+      document.getElementById('btnUncomp').classList.toggle('active', mode === 'uncomp');
+      document.getElementById('btnMiller').classList.toggle('active', mode === 'miller');
+
+      const slider = document.getElementById('cmSlider');
+      const sliderPanel = document.getElementById('sliderPanel');
+      const metricsBar = document.getElementById('metricsBar');
+      const bodeWrap = document.getElementById('bodeWrap');
+
+      if (mode === 'latch') {
+        sliderPanel.style.opacity = '0.4';
+        metricsBar.style.display = 'none';
+        bodeWrap.style.display = 'none';
+      } else {
+        sliderPanel.style.opacity = '1';
+        metricsBar.style.display = 'grid';
+        bodeWrap.style.display = 'block';
+        if (mode === 'uncomp') { Cm_pF = 0.0; slider.value = 0; }
+        if (mode === 'miller') { Cm_pF = 2.0; slider.value = 2.0; }
+        document.getElementById('cmVal').textContent = Cm_pF.toFixed(2) + ' pF';
+      }
+      renderAll();
+    }
+
+    function onSliderChange(val) {
+      Cm_pF = parseFloat(val);
+      document.getElementById('cmVal').textContent = Cm_pF.toFixed(2) + ' pF';
+      if (currentMode === 'latch') {
+        currentMode = Cm_pF === 0 ? 'uncomp' : 'miller';
+        document.getElementById('btnLatch').classList.remove('active');
+        document.getElementById('sliderPanel').style.opacity = '1';
+        document.getElementById('metricsBar').style.display = 'grid';
+        document.getElementById('bodeWrap').style.display = 'block';
+      }
+      document.getElementById('btnUncomp').classList.toggle('active', Cm_pF === 0);
+      document.getElementById('btnMiller').classList.toggle('active', Cm_pF > 0);
+      renderAll();
+    }
+
+    // ================= 精确小信号环路传递函数 T(jω) =================
+    // T(s) = gm1*R1*R2*(gm2 - s*Cm) / [ (1 + s*R1*(C1+Cm))*(1 + s*R2*(C2+Cm)) - s^2*R1*R2*Cm^2 + s*gm2*R1*R2*Cm ] * 1/(1 + s*tau3)
+    // 整理分母：1 + s*(R1*(C1+Cm) + R2*(C2+Cm) + gm2*R1*R2*Cm) + s^2*R1*R2*(C1*C2 + Cm*(C1+C2))
+    function evalLoopGain(f_Hz, Cm) {
+      const w = 2 * Math.PI * f_Hz;
+      const b1 = R1 * (C1 + Cm) + R2 * (C2 + Cm) + gm2 * R1 * R2 * Cm;
+      const b2 = R1 * R2 * (C1 * C2 + Cm * (C1 + C2));
+
+      // 分子: gm1*R1*R2*(gm2 - j*w*Cm)
+      const numRe = gm1 * R1 * R2 * gm2;
+      const numIm = -gm1 * R1 * R2 * w * Cm;
+
+      // 分母1: (1 - w^2*b2) + j*(w*b1)
+      const d1Re = 1 - w * w * b2;
+      const d1Im = w * b1;
+
+      // 分母2 (第3寄生极点): 1 + j*(w*tau3)
+      const d2Re = 1;
+      const d2Im = w * tau3;
+
+      // 合并分母 d = d1 * d2
+      const denRe = d1Re * d2Re - d1Im * d2Im;
+      const denIm = d1Re * d2Im + d1Im * d2Re;
+
+      const mag = Math.hypot(numRe, numIm) / Math.hypot(denRe, denIm);
+      let phase = Math.atan2(numIm, numRe) - Math.atan2(denIm, denRe);
+      // 展开到 [-360, 0] 度
+      let deg = phase * 180 / Math.PI;
+      while (deg > 0) deg -= 360;
+      return { mag, dB: 20 * Math.log10(Math.max(mag, 1e-12)), deg };
+    }
+
+    function calcPolesAndPM(Cm) {
+      const b1 = R1 * (C1 + Cm) + R2 * (C2 + Cm) + gm2 * R1 * R2 * Cm;
+      const b2 = R1 * R2 * (C1 * C2 + Cm * (C1 + C2));
+      const disc = Math.max(0, b1 * b1 - 4 * b2);
+      const s1 = (b1 - Math.sqrt(disc)) / (2 * b2); // 较小根 -> fp1
+      const s2 = (b1 + Math.sqrt(disc)) / (2 * b2); // 较大根 -> fp2
+      const fp1 = s1 / (2 * Math.PI);
+      const fp2 = s2 / (2 * Math.PI);
+
+      // 二分法找单位增益频率 fu (|T| = 1)
+      let lo = 1e3, hi = 1e9;
+      for (let i = 0; i < 60; i++) {
+        const mid = Math.sqrt(lo * hi);
+        if (evalLoopGain(mid, Cm).mag > 1) lo = mid;
+        else hi = mid;
+      }
+      const fu = Math.sqrt(lo * hi);
+      const atFu = evalLoopGain(fu, Cm);
+      // 用单极点连续相移避免 atan2 跳变
+      const w = 2 * Math.PI * fu;
+      const p1Deg = -Math.atan(fu / fp1) * 180 / Math.PI;
+      const p2Deg = -Math.atan(fu / fp2) * 180 / Math.PI;
+      const p3Deg = -Math.atan(fu / fp3) * 180 / Math.PI;
+      const zDeg  = Cm > 1e-18 ? -Math.atan((w * Cm) / gm2) * 180 / Math.PI : 0;
+      const totalExtraPhase = p1Deg + p2Deg + p3Deg + zDeg;
+      const pm = 180 + totalExtraPhase;
+
+      return { fp1, fp2, fu, pm };
+    }
+
+    function fmtFreq(f) {
+      if (f >= 1e6) return (f / 1e6).toFixed(2) + ' MHz';
+      if (f >= 1e3) return (f / 1e3).toFixed(1) + ' kHz';
+      return f.toFixed(0) + ' Hz';
+    }
+
+    // ================= 精确时域 RK4 仿真 =================
+    function simulateTimeDomain(Cm) {
+      const N = 800;
+      const tEnd = 220e-9; // 220 ns
+      const dt = tEnd / N;
+      const tStep = 20e-9; // 20 ns 时阶跃 0 -> 1.0V
+
+      const tArr = [], vAArr = [], vBArr = [], vInArr = [];
+      let vA = 0, vB = 0, vFb = 0;
+      const det = C1 * C2 + Cm * (C1 + C2);
+
+      function deriv(va, vb, vfb, vin) {
+        // 饱和限制模拟电源轨 (AVSS=0V, AVDD=2.5V)，真实呈现自激振荡幅值受限
+        const err = vin - vfb;
+        // 柔和非线性限幅
+        const i1 = -gm1 * Math.tanh(err / 0.25) * 0.25;
+        const IA = i1 - va / R1;
+        const IB = -gm2 * va - vb / R2;
+
+        let dva = ((C2 + Cm) * IA + Cm * IB) / det;
+        let dvb = (Cm * IA + (C1 + Cm) * IB) / det;
+        const dvfb = (vb - vfb) / tau3;
+
+        // 轨到轨钳位
+        if (vb >= 2.2 && dvb > 0) dvb = 0;
+        if (vb <= -0.2 && dvb < 0) dvb = 0;
+        return [dva, dvb, dvfb];
+      }
+
+      for (let i = 0; i <= N; i++) {
+        const t = i * dt;
+        const vin = t >= tStep ? 1.0 : 0.0;
+        tArr.push(t * 1e9);
+        vAArr.push(vA);
+        vBArr.push(vB);
+        vInArr.push(vin);
+
+        // RK4 积分（子步长确保刚性方程稳定）
+        const subSteps = 4;
+        const h = dt / subSteps;
+        for (let s = 0; s < subSteps; s++) {
+          const k1 = deriv(vA, vB, vFb, vin);
+          const k2 = deriv(vA + 0.5*h*k1[0], vB + 0.5*h*k1[1], vFb + 0.5*h*k1[2], vin);
+          const k3 = deriv(vA + 0.5*h*k2[0], vB + 0.5*h*k2[1], vFb + 0.5*h*k2[2], vin);
+          const k4 = deriv(vA + h*k3[0], vB + h*k3[1], vFb + h*k3[2], vin);
+          vA  += (h / 6) * (k1[0] + 2*k2[0] + 2*k3[0] + k4[0]);
+          vB  += (h / 6) * (k1[1] + 2*k2[1] + 2*k3[1] + k4[1]);
+          vFb += (h / 6) * (k1[2] + 2*k2[2] + 2*k3[2] + k4[2]);
+          if (vB > 2.2) vB = 2.2;
+          if (vB < -0.2) vB = -0.2;
+        }
+      }
+      return { tArr, vAArr, vBArr, vInArr };
+    }
+
+    // ================= 绘制时序图 =================
+    function drawTimeChart() {
+      const canvas = document.getElementById('timeCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const padL = 62, padR = 24, padT = 26, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      // 网格
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 5; i++) {
+        const y = padT + (plotH * i) / 5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      }
+      for (let i = 0; i <= 10; i++) {
+        const x = padL + (plotW * i) / 10;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+      }
+
+      if (currentMode === 'latch') {
+        // 绘制两个纯反相器死锁时序
+        const mapX = t => padL + (t / 100) * plotW;
+        const mapY = v => padT + (1 - v / 2.5) * plotH;
+
+        // 坐标轴文字
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+        [0, 1.25, 2.5].forEach(v => {
+          ctx.fillText(v.toFixed(2) + 'V', 10, mapY(v) + 4);
+        });
+        ctx.fillText('时间 t (ns) →', W - 105, H - 10);
+
+        // 曲线: OUT 冲向 2.5V, 节点 A 冲向 0V
+        const ptsOut = [], ptsA = [];
+        for (let t = 0; t <= 100; t += 0.5) {
+          let dv = 0;
+          if (t > 20) dv = 1.25 * Math.tanh((t - 20) / 8);
+          ptsOut.push([mapX(t), mapY(1.25 + dv)]);
+          ptsA.push([mapX(t), mapY(1.25 - dv)]);
+        }
+
+        // 画线
+        ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ptsOut.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ptsA.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+
+        // 标注
+        ctx.fillStyle = '#4ade80'; ctx.font = 'bold 13px sans-serif';
+        ctx.fillText('OUT（迅速死锁在 AVDD = 2.5V）', mapX(38), mapY(2.3));
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText('节点 A（迅速死锁在 AVSS = 0V）', mapX(38), mapY(0.22));
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+        ctx.fillText('t=20ns 微小扰动', mapX(13), mapY(1.42));
+
+        document.getElementById('timeCaption').innerHTML =
+          '<strong>结论：</strong>两个纯反相器首尾相连是<strong>直流正反馈</strong>，微小扰动会立刻把两节点推向相反的电源轨并永久锁死，无法产生周期性振荡。';
+        return;
+      }
+
+      // 两级负反馈仿真
+      const Cm = Cm_pF * 1e-12;
+      const { tArr, vAArr, vBArr, vInArr } = simulateTimeDomain(Cm);
+      const tMax = tArr[tArr.length - 1];
+      const mapX = t => padL + (t / tMax) * plotW;
+      const mapY = v => padT + (1 - (v + 0.3) / 2.6) * plotH; // -0.3V ~ 2.3V
+
+      // Y 轴刻度
+      ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+      [0, 0.5, 1.0, 1.5, 2.0].forEach(v => {
+        ctx.fillText(v.toFixed(1) + 'V', 16, mapY(v) + 4);
+      });
+      for (let t = 0; t <= 200; t += 40) {
+        ctx.fillText(t + 'ns', mapX(t) - 12, H - 12);
+      }
+
+      // 目标阶跃虚线
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      vInArr.forEach((v, i) => i ? ctx.lineTo(mapX(tArr[i]), mapY(v)) : ctx.moveTo(mapX(tArr[i]), mapY(v)));
+      ctx.stroke(); ctx.setLineDash([]);
+
+      // 节点 A 驱动信号（取反并乘以增益 A2=50 的 1/1 缩放，便于与 OUT 同屏对比相位滞后）
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      vAArr.forEach((va, i) => {
+        const scaledA = Math.max(-0.25, Math.min(2.25, -va * 50));
+        i ? ctx.lineTo(mapX(tArr[i]), mapY(scaledA)) : ctx.moveTo(mapX(tArr[i]), mapY(scaledA));
+      });
+      ctx.stroke();
+
+      // 节点 B (OUT)
+      ctx.strokeStyle = Cm_pF < 0.25 ? '#f87171' : '#4ade80';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      vBArr.forEach((vb, i) => i ? ctx.lineTo(mapX(tArr[i]), mapY(vb)) : ctx.moveTo(mapX(tArr[i]), mapY(vb)));
+      ctx.stroke();
+
+      // 图例
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillStyle = '#94a3b8'; ctx.fillText('--- 目标阶跃输入 (0 → 1.0V)', padL + 10, padT + 14);
+      ctx.fillStyle = '#38bdf8'; ctx.fillText('━━ 节点 A 驱动指令 (-A2·vA)', padL + 215, padT + 14);
+      ctx.fillStyle = Cm_pF < 0.25 ? '#f87171' : '#4ade80';
+      ctx.fillText('━━ 节点 B 实际输出 (OUT)', padL + 430, padT + 14);
+
+      if (Cm_pF < 0.15) {
+        document.getElementById('timeCaption').innerHTML =
+          '<strong>未加米勒电容（C<sub>m</sub> ≈ 0）：</strong>节点 B (OUT) 严重滞后于节点 A 的驱动指令，每次到达 1.0V 时节点 A 仍在高位猛推，刹车总是慢半拍，形成停不下来的<strong>自激振荡</strong>！';
+      } else if (Cm_pF < 0.8) {
+        document.getElementById('timeCaption').innerHTML =
+          '<strong>欠补偿状态（C<sub>m</sub> 偏小）：</strong>极点已经开始分裂，环路不再发散振荡，但相位裕度仍偏小，输出存在明显的<strong>过冲与振铃（Ringing）</strong>。';
+      } else {
+        document.getElementById('timeCaption').innerHTML =
+          '<strong>米勒补偿生效（极点分裂完成）：</strong>节点 A 被米勒效应拉慢成为主极点，节点 B 速度极快、紧贴着节点 A 运动，几乎消除了级间滞后，输出<strong>平稳无过冲地锁定在 1.0V</strong>！';
+      }
+    }
+
+    // ================= 绘制波特图 =================
+    function drawBodeChart() {
+      const canvas = document.getElementById('bodeCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const Cm = Cm_pF * 1e-12;
+      const { fp1, fp2, fu, pm } = calcPolesAndPM(Cm);
+
+      const padL = 62, padR = 62, padT = 24, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const fMin = 1e3, fMax = 1e9; // 1 kHz ~ 1 GHz
+      const mapX = f => padL + (Math.log10(f / fMin) / Math.log10(fMax / fMin)) * plotW;
+      const mapYdB = db => padT + (1 - (db + 20) / 100) * plotH; // -20dB ~ +80dB
+      const mapYPh = deg => padT + (1 - (deg + 220) / 220) * plotH; // -220° ~ 0°
+
+      // 网格与频率标注
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif';
+      [1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9].forEach(f => {
+        const x = mapX(f);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        const lbl = f >= 1e9 ? '1G' : f >= 1e6 ? (f/1e6)+'M' : (f/1e3)+'k';
+        ctx.fillText(lbl + 'Hz', x - 14, H - 10);
+      });
+
+      // 0 dB 参考线
+      const y0dB = mapYdB(0);
+      ctx.strokeStyle = '#475569'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y0dB); ctx.lineTo(W - padR, y0dB); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillText('0 dB', 20, y0dB + 4);
+      ctx.fillText('66 dB', 16, mapYdB(66) + 4);
+
+      // -180° 危险线
+      const y180 = mapYPh(-180);
+      ctx.strokeStyle = 'rgba(248,113,113,0.45)'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y180); ctx.lineTo(W - padR, y180); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#f87171'; ctx.fillText('-180°', W - padR + 6, y180 + 4);
+      ctx.fillStyle = '#94a3b8'; ctx.fillText('-90°', W - padR + 6, mapYPh(-90) + 4);
+
+      // 幅频曲线 (青色) & 相频曲线 (紫色)
+      const ptsMag = [], ptsPh = [];
+      for (let i = 0; i <= 300; i++) {
+        const f = fMin * Math.pow(fMax / fMin, i / 300);
+        const { dB } = evalLoopGain(f, Cm);
+        const w = 2 * Math.PI * f;
+        const ph = (-Math.atan(f/fp1) - Math.atan(f/fp2) - Math.atan(f/fp3) - (Cm>1e-18 ? Math.atan(w*Cm/gm2) : 0)) * 180 / Math.PI;
+        ptsMag.push([mapX(f), mapYdB(Math.max(-20, Math.min(80, dB)))]);
+        ptsPh.push([mapX(f), mapYPh(Math.max(-220, Math.min(0, ph)))]);
+      }
+
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ptsMag.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+
+      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
+      ctx.beginPath(); ptsPh.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
+
+      // 标记 fp1, fp2, fu
+      function markFreq(f, color, label, yOff) {
+        if (f < fMin || f > fMax) return;
+        const x = mapX(f);
+        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color; ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(label, x + 4, padT + yOff);
+      }
+      markFreq(fp1, '#38bdf8', 'fp1', 14);
+      markFreq(fp2, '#c084fc', 'fp2', 28);
+      markFreq(fu,  pm > 45 ? '#4ade80' : '#f87171', 'fu (PM=' + pm.toFixed(0) + '°)', 44);
+
+      // 图例
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillStyle = '#38bdf8'; ctx.fillText('━━ 增益 |T(jω)| (dB)', padL + 8, H - padB - 8);
+      ctx.fillStyle = '#c084fc'; ctx.fillText('━━ 额外相移 φ(ω) (°)', padL + 165, H - padB - 8);
+    }
+
+    function updateMetrics() {
+      const Cm = Cm_pF * 1e-12;
+      const { fp1, fp2, fu, pm } = calcPolesAndPM(Cm);
+      document.getElementById('mFp1').textContent = fmtFreq(fp1);
+      document.getElementById('mFp2').textContent = fmtFreq(fp2);
+      document.getElementById('mFu').textContent  = fmtFreq(fu);
+
+      const pmEl = document.getElementById('mPM');
+      const stEl = document.getElementById('mState');
+      pmEl.textContent = pm.toFixed(1) + '°';
+
+      if (pm <= 0) {
+        pmEl.style.color = 'var(--red)';
+        stEl.style.color = 'var(--red)';
+        stEl.textContent = '自激振荡！';
+      } else if (pm < 45) {
+        pmEl.style.color = 'var(--amber)';
+        stEl.style.color = 'var(--amber)';
+        stEl.textContent = '欠阻尼 / 振铃';
+      } else {
+        pmEl.style.color = 'var(--green)';
+        stEl.style.color = 'var(--green)';
+        stEl.textContent = '稳定收敛 ✓';
+      }
+    }
+
+    function renderAll() {
+      if (currentMode !== 'latch') {
+        updateMetrics();
+        drawBodeChart();
+      }
+      drawTimeChart();
+    }
+
+    // 初始化
+    renderAll();
+  </script>
+</body>
+</html>

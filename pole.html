@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>彻底搞懂极点：高频 -90° 滞后原理 & 3D s 平面“极点帐篷”</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --blue: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    margin: 0 0 10px;
+    font-size: 28px;
+    background: linear-gradient(90deg, #38bdf8, #34d399, #fbbf24);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    font-size: 21px;
+    color: #f8fafc;
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .badge.red {
+    background: rgba(248, 113, 113, 0.15);
+    color: var(--red);
+    border-color: rgba(248, 113, 113, 0.35);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    background: var(--panel-2);
+    padding: 14px 16px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 240px;
+  }
+  .control-group label {
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+  .val-pill {
+    min-width: 82px;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    color: var(--amber);
+  }
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  button:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  button.active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--blue);
+    color: #fff;
+    font-weight: 600;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 18px;
+    align-items: stretch;
+  }
+  @media (max-width: 900px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .canvas-card {
+    background: #090e1a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .canvas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 8px;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .metric-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .metric-box .k {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .metric-box .v {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin-top: 2px;
+  }
+  .explain-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 18px;
+  }
+  @media (max-width: 900px) {
+    .explain-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    color: var(--blue);
+  }
+  .card p {
+    margin: 0;
+    font-size: 13.5px;
+    color: #cbd5e1;
+  }
+  .formula-box {
+    background: #0f172a;
+    border-left: 3px solid var(--amber);
+    padding: 12px 16px;
+    border-radius: 0 10px 10px 0;
+    margin-top: 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    color: #fef3c7;
+    overflow-x: auto;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .hint {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>彻底搞懂“极点（Pole）”的两个核心问题</h1>
+    <p>问题 1：为什么频率 f ≫ f<sub>p</sub> 时，幅度变小且正好滞后 −90°？ &nbsp;|&nbsp; 问题 2：为什么数学上偏偏叫“极点（杆子 / Pole）”？</p>
+  </header>
+
+  <!-- ==================== SECTION 1 ==================== -->
+  <section class="section">
+    <h2 class="section-title">
+      <span class="badge">问题 1</span>
+      为什么 f ≫ f<sub>p</sub> 时，输出幅度变小且步调正好慢 1/4 周期（−90°）？
+    </h2>
+
+    <div class="controls">
+      <div class="control-group">
+        <label for="freqSlider">频率比 f / f<sub>p</sub>：</label>
+        <input id="freqSlider" type="range" min="-1.3" max="1.3" step="0.01" value="0.9" />
+        <span class="val-pill" id="freqVal">7.94 × f<sub>p</sub></span>
+      </div>
+      <div class="btn-group">
+        <button onclick="setFreqRatio(0.1)" id="btnLow">低频 f = 0.1 f<sub>p</sub></button>
+        <button onclick="setFreqRatio(1.0)" id="btnMid">极点处 f = f<sub>p</sub></button>
+        <button onclick="setFreqRatio(8.0)" id="btnHigh" class="active">高频 f = 8 f<sub>p</sub></button>
+        <button onclick="togglePlay()" id="btnPlay">⏸ 暂停动画</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Time domain waveform -->
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <span>📈 时域波形对比（注意看黄点：输出最高点永远落在两线相交处！）</span>
+          <div class="legend">
+            <span><i class="dot" style="background:#38bdf8"></i>输入 V<sub>in</sub></span>
+            <span><i class="dot" style="background:#34d399"></i>输出 V<sub>out</sub></span>
+            <span><i class="dot" style="background:#fbbf24"></i>V<sub>out</sub> 峰值（交点）</span>
+          </div>
+        </div>
+        <canvas id="waveCanvas" width="680" height="310"></canvas>
+        <div class="metrics">
+          <div class="metric-box">
+            <div class="k">输出幅度比 |H(jω)|</div>
+            <div class="v" id="ampMetric" style="color:#34d399">0.125</div>
+          </div>
+          <div class="metric-box">
+            <div class="k">增益衰减 (dB)</div>
+            <div class="v" id="dbMetric" style="color:#38bdf8">-18.1 dB</div>
+          </div>
+          <div class="metric-box">
+            <div class="k">相位滞后 φ(ω)</div>
+            <div class="v" id="phaseMetric" style="color:#fbbf24">-82.9°</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Water tank analogy -->
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <span>💧 实时物理类比：水池（电容 C）追赶水管（输入 V<sub>in</sub>）</span>
+        </div>
+        <canvas id="tankCanvas" width="420" height="310"></canvas>
+        <div class="hint" id="tankStatus" style="padding: 8px 6px 0; color:#e2e8f0;">
+          当前状态：输入高于输出 → 正在往水池蓄水（V<sub>out</sub> 上升）
+        </div>
+      </div>
+    </div>
+
+    <div class="explain-grid">
+      <div class="card">
+        <h3>🔑 铁律 1：为什么永远在“交点”掉头？</h3>
+        <p>
+          对于 RC 电路，电容电流 I = (V<sub>in</sub> − V<sub>out</sub>) / R。<br/>
+          • 只要 <b>V<sub>in</sub> &gt; V<sub>out</sub></b>，水往里灌，V<sub>out</sub> <b>必须继续上升</b>；<br/>
+          • 只要 <b>V<sub>in</sub> &lt; V<sub>out</sub></b>，水往外流，V<sub>out</sub> <b>必须开始下降</b>。<br/>
+          所以，V<sub>out</sub> 达到最高点（停止上升、准备掉头）的瞬间，<b>必然正好撞上 V<sub>in</sub>（即 V<sub>out</sub> = V<sub>in</sub>）！</b>
+        </p>
+      </div>
+      <div class="card">
+        <h3>📉 铁律 2：为什么高频幅度越压越小？</h3>
+        <p>
+          当频率 f ≫ f<sub>p</sub> 时，输入信号来回翻转得极快。正半周还没持续几纳秒，水池里的水位（电容电压）才刚刚涨了一丁点儿，输入就已经掉头变成负的了！充电时间越短，水位能爬到的高度（输出幅度）就越小。
+        </p>
+      </div>
+      <div class="card">
+        <h3>⏱️ 铁律 3：为什么极限正好是 −90°？</h3>
+        <p>
+          看左图的<b>黄色交点</b>：因为高频时 V<sub>out</sub> 幅度极小（贴着 0 线走），它与下降中的 V<sub>in</sub> 相交的位置，就无限逼近 <b>V<sub>in</sub> 穿过 0 点的时刻</b>。<br/>
+          而正弦波从最高点（90°）降到过零点（180°），正好间隔 <b>90°（四分之一周期）</b>！因此 V<sub>out</sub> 的峰值比 V<sub>in</sub> 的峰值整整晚了 1/4 周期，且永远不可能超过 90°。
+        </p>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      数学秒杀（积分效应）：当 f ≫ f<sub>p</sub> 时 V<sub>out</sub> ≪ V<sub>in</sub>，电容电流近似由输入决定 I<sub>C</sub> ≈ V<sub>in</sub> / R。<br/>
+      电容电压是电流的积分：V<sub>out</sub>(t) = (1/C) ∫ I<sub>C</sub> dt ≈ (1/RC) ∫ sin(ωt) dt = − (1 / ωRC) cos(ωt) = <b>(f<sub>p</sub> / f) · sin(ωt − 90°)</b><br/>
+      👉 <b>幅度按 f<sub>p</sub>/f 缩小</b>（频率每翻 10 倍，幅度缩 10 倍 = −20 dB/dec），<b>相位固定变成 −90°</b>！
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 2 ==================== -->
+  <section class="section">
+    <h2 class="section-title">
+      <span class="badge red">问题 2</span>
+      数学由来：为什么复平面上偏偏叫“极点（Pole / 顶杆）”？
+    </h2>
+
+    <div class="controls">
+      <div class="control-group">
+        <label for="wpSlider">极点位置 −ω<sub>p</sub>：</label>
+        <input id="wpSlider" type="range" min="0.4" max="2.6" step="0.05" value="1.2" />
+        <span class="val-pill" id="wpVal">s = −1.20</span>
+      </div>
+      <div class="btn-group">
+        <button onclick="setView(0.62, 0.52)" id="v3d" class="active">⛺ 3D 帐篷视角</button>
+        <button onclick="setView(0.02, 0.25)" id="vSlice">🔪 沿虚轴 jω 剖面视角</button>
+        <button onclick="setView(1.52, 0.01)" id="vTop">🗺️ 俯视 s 平面</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 3D s-plane canvas -->
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <span>⛺ 3D 复平面 |H(s)| = |A<sub>0</sub> / (1 + s/ω<sub>p</sub>)|（可用鼠标按住拖拽旋转视角）</span>
+          <div class="legend">
+            <span><i class="dot" style="background:#f87171"></i>极点 s = −ω<sub>p</sub>（顶杆 → ∞）</span>
+            <span><i class="dot" style="background:#fbbf24"></i>虚轴切面 s = jω（真实频响）</span>
+          </div>
+        </div>
+        <canvas id="splaneCanvas" width="680" height="390" style="cursor:grab;"></canvas>
+      </div>
+
+      <!-- 2D jw slice -->
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <span>🔪 沿虚轴（σ = 0）切开看到的 2D 曲线 = 真实幅频响应 |H(jω)|</span>
+        </div>
+        <canvas id="bodeSliceCanvas" width="420" height="390"></canvas>
+      </div>
+    </div>
+
+    <div class="explain-grid">
+      <div class="card">
+        <h3>⛺ 为什么英文叫 Pole（杆子）？</h3>
+        <p>
+          把复频率 s = σ + jω 当成地面上的二维坐标（东西方向是实部 σ，南北方向是虚部 jω），把传递函数幅度 |H(s)| 当成帐篷布的高度。<br/>
+          当 <b>s = −ω<sub>p</sub></b>（即 σ = −ω<sub>p</sub>, ω = 0）时，分母 1 + s/ω<sub>p</sub> = 0，帐篷布在这里被一根<b>直插云霄的顶杆（Pole）</b>顶向了无穷高（∞）！
+        </p>
+      </div>
+      <div class="card">
+        <h3>🔪 波特图和这根“顶杆”是什么关系？</h3>
+        <p>
+          现实世界里正弦波只有频率 ω（没有指数衰减 σ = 0），所以我们在实验室用仪器测频响时，其实是<b>拿着一把刀沿着虚轴 jω 切开这顶帐篷</b>，看切面上的轮廓线！<br/>
+          👉 试试拖动上面的 <b>−ω<sub>p</sub> 滑块</b>：顶杆越靠近虚轴，切面山峰越窄（带宽小）；顶杆越往左推，切面越平坦宽阔（带宽大）。
+        </p>
+      </div>
+      <div class="card">
+        <h3>⚡ 为什么左半平面才稳定？</h3>
+        <p>
+          极点 s<sub>p</sub> = σ + jω 决定了电路受扰动后的自然响应 <b>e<sup>σt</sup></b>。<br/>
+          • 顶杆插在<b>左半平面（σ &lt; 0）</b>：e<sup>−ω<sub>p</sub>t</sup> 随时间衰减归零 → <b>稳定</b>；<br/>
+          • 顶杆插在<b>虚轴上（σ = 0）</b>：永远等幅振荡；<br/>
+          • 顶杆跑进<b>右半平面（σ &gt; 0）</b>：e<sup>+σt</sup> 指数爆炸 → <b>自激振荡/锁死</b>！
+        </p>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      传递函数：H(s) = A<sub>0</sub> / (1 + s / ω<sub>p</sub>) &nbsp;&nbsp;⇒&nbsp;&nbsp; 令分母 = 0 得极点 <b>s<sub>p</sub> = −ω<sub>p</sub> = −1 / (RC)</b><br/>
+      令 s = jω（切开虚轴）：|H(jω)| = A<sub>0</sub> / √(1 + (ω / ω<sub>p</sub>)²) &nbsp;（当 ω = ω<sub>p</sub> 时，高度正好降到顶峰的 1/√2 ≈ 0.707，即 −3 dB）
+    </div>
+  </section>
+</div>
+
+<script>
+// ============================================================================
+// PART 1: RC Frequency Response & Water Tank Animation
+// ============================================================================
+const waveCanvas = document.getElementById('waveCanvas');
+const wCtx = waveCanvas.getContext('2d');
+const tankCanvas = document.getElementById('tankCanvas');
+const tCtx = tankCanvas.getContext('2d');
+
+const freqSlider = document.getElementById('freqSlider');
+const freqVal = document.getElementById('freqVal');
+const ampMetric = document.getElementById('ampMetric');
+const dbMetric = document.getElementById('dbMetric');
+const phaseMetric = document.getElementById('phaseMetric');
+const tankStatus = document.getElementById('tankStatus');
+
+let freqRatio = 8.0; // f / fp
+let animTime = 0;
+let playing = true;
+
+function updateFreqUI() {
+  freqVal.innerHTML = `${freqRatio.toFixed(2)} × f<sub>p</sub>`;
+  const amp = 1 / Math.sqrt(1 + freqRatio * freqRatio);
+  const db = 20 * Math.log10(amp);
+  const phaseDeg = -Math.atan(freqRatio) * (180 / Math.PI);
+
+  ampMetric.textContent = amp.toFixed(3);
+  dbMetric.textContent = `${db.toFixed(1)} dB`;
+  phaseMetric.textContent = `${phaseDeg.toFixed(1)}°`;
+
+  document.getElementById('btnLow').classList.toggle('active', Math.abs(freqRatio - 0.1) < 0.03);
+  document.getElementById('btnMid').classList.toggle('active', Math.abs(freqRatio - 1.0) < 0.05);
+  document.getElementById('btnHigh').classList.toggle('active', Math.abs(freqRatio - 8.0) < 0.3);
+}
+
+freqSlider.addEventListener('input', () => {
+  freqRatio = Math.pow(10, parseFloat(freqSlider.value));
+  updateFreqUI();
+});
+
+function setFreqRatio(r) {
+  freqRatio = r;
+  freqSlider.value = Math.log10(r).toFixed(2);
+  updateFreqUI();
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('btnPlay').textContent = playing ? '⏸ 暂停动画' : '▶ 继续动画';
+}
+
+function drawPart1() {
+  const W = waveCanvas.width, H = waveCanvas.height;
+  wCtx.clearRect(0, 0, W, H);
+
+  const padL = 48, padR = 20, padT = 26, padB = 30;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const midY = padT + plotH / 2;
+  const ampPx = plotH * 0.42;
+
+  // Grid
+  wCtx.strokeStyle = '#1e293b';
+  wCtx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (plotH * i) / 4;
+    wCtx.beginPath(); wCtx.moveTo(padL, y); wCtx.lineTo(W - padR, y); wCtx.stroke();
+  }
+  for (let i = 0; i <= 8; i++) {
+    const x = padL + (plotW * i) / 8;
+    wCtx.beginPath(); wCtx.moveTo(x, padT); wCtx.lineTo(x, H - padB); wCtx.stroke();
+  }
+
+  // Zero axis
+  wCtx.strokeStyle = '#475569';
+  wCtx.lineWidth = 1.2;
+  wCtx.beginPath(); wCtx.moveTo(padL, midY); wCtx.lineTo(W - padR, midY); wCtx.stroke();
+
+  // Labels
+  wCtx.fillStyle = '#94a3b8';
+  wCtx.font = '11px monospace';
+  wCtx.fillText('+1.0', 10, midY - ampPx + 4);
+  wCtx.fillText(' 0.0', 10, midY + 4);
+  wCtx.fillText('-1.0', 10, midY + ampPx + 4);
+  wCtx.fillText('相位 θ = ωt → (显示 2 个周期)', padL + plotW / 2 - 80, H - 8);
+
+  const cycles = 2;
+  const amp = 1 / Math.sqrt(1 + freqRatio * freqRatio);
+  const phi = -Math.atan(freqRatio); // negative rad
+
+  // Draw Input Vin = sin(theta - animTime)
+  wCtx.strokeStyle = '#38bdf8';
+  wCtx.lineWidth = 2.4;
+  wCtx.beginPath();
+  for (let px = 0; px <= plotW; px++) {
+    const theta = (px / plotW) * cycles * 2 * Math.PI;
+    const val = Math.sin(theta - animTime);
+    const x = padL + px;
+    const y = midY - val * ampPx;
+    if (px === 0) wCtx.moveTo(x, y); else wCtx.lineTo(x, y);
+  }
+  wCtx.stroke();
+
+  // Draw Output Vout = amp * sin(theta - animTime + phi)
+  wCtx.strokeStyle = '#34d399';
+  wCtx.lineWidth = 2.8;
+  wCtx.beginPath();
+  for (let px = 0; px <= plotW; px++) {
+    const theta = (px / plotW) * cycles * 2 * Math.PI;
+    const val = amp * Math.sin(theta - animTime + phi);
+    const x = padL + px;
+    const y = midY - val * ampPx;
+    if (px === 0) wCtx.moveTo(x, y); else wCtx.lineTo(x, y);
+  }
+  wCtx.stroke();
+
+  // Mark the exact peak of Vout (which is ALWAYS where Vout intersects Vin!)
+  // Peak occurs when theta - animTime + phi = pi/2 + 2k*pi
+  for (let k = -2; k <= 4; k++) {
+    const peakTheta = Math.PI / 2 - phi + animTime + k * 2 * Math.PI;
+    const inPeakTheta = Math.PI / 2 + animTime + k * 2 * Math.PI;
+    if (peakTheta >= 0 && peakTheta <= cycles * 2 * Math.PI) {
+      const pxOut = padL + (peakTheta / (cycles * 2 * Math.PI)) * plotW;
+      const pyOut = midY - amp * ampPx;
+
+      // Vertical dashed line at Vout peak
+      wCtx.save();
+      wCtx.setLineDash([4, 4]);
+      wCtx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+      wCtx.lineWidth = 1.2;
+      wCtx.beginPath(); wCtx.moveTo(pxOut, padT); wCtx.lineTo(pxOut, H - padB); wCtx.stroke();
+      wCtx.restore();
+
+      // Yellow dot at intersection
+      wCtx.fillStyle = '#fbbf24';
+      wCtx.beginPath(); wCtx.arc(pxOut, pyOut, 5.5, 0, Math.PI * 2); wCtx.fill();
+
+      // If corresponding Vin peak is visible, draw phase lag bracket
+      if (inPeakTheta >= 0 && inPeakTheta <= cycles * 2 * Math.PI) {
+        const pxIn = padL + (inPeakTheta / (cycles * 2 * Math.PI)) * plotW;
+        const pyIn = midY - ampPx;
+        wCtx.fillStyle = '#38bdf8';
+        wCtx.beginPath(); wCtx.arc(pxIn, pyIn, 4.5, 0, Math.PI * 2); wCtx.fill();
+
+        const bracketY = padT + 10;
+        wCtx.strokeStyle = '#fbbf24';
+        wCtx.lineWidth = 1.5;
+        wCtx.beginPath();
+        wCtx.moveTo(pxIn, bracketY);
+        wCtx.lineTo(pxOut, bracketY);
+        wCtx.stroke();
+
+        const deg = (-phi * 180 / Math.PI).toFixed(0);
+        wCtx.fillStyle = '#fbbf24';
+        wCtx.font = 'bold 11px monospace';
+        wCtx.fillText(`滞后 ${deg}°`, (pxIn + pxOut) / 2 - 22, bracketY - 4);
+      }
+    }
+  }
+
+  // ---- Draw Water Tank Analogy on Right ----
+  const TW = tankCanvas.width, TH = tankCanvas.height;
+  tCtx.clearRect(0, 0, TW, TH);
+
+  // Instantaneous values at right edge (theta = 0 -> current moment)
+  const vinNow = Math.sin(-animTime);
+  const voutNow = amp * Math.sin(-animTime + phi);
+  const diff = vinNow - voutNow; // proportional to current I
+
+  const tankYTop = 42, tankYBot = TH - 42;
+  const tankH = tankYBot - tankYTop;
+  const tankMid = (tankYTop + tankYBot) / 2;
+
+  const mapV = (v) => tankMid - v * (tankH * 0.42);
+  const yIn = mapV(vinNow);
+  const yOut = mapV(voutNow);
+
+  // Left tank (Input Source)
+  const lx = 45, lw = 95;
+  tCtx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+  tCtx.fillRect(lx, yIn, lw, tankYBot - yIn);
+  tCtx.strokeStyle = '#38bdf8';
+  tCtx.lineWidth = 2;
+  tCtx.strokeRect(lx, tankYTop, lw, tankH);
+  tCtx.beginPath(); tCtx.moveTo(lx, yIn); tCtx.lineTo(lx + lw, yIn); tCtx.stroke();
+
+  // Right tank (Capacitor C / Output)
+  const rx = 265, rw = 110;
+  tCtx.fillStyle = 'rgba(52, 211, 153, 0.28)';
+  tCtx.fillRect(rx, yOut, rw, tankYBot - yOut);
+  tCtx.strokeStyle = '#34d399';
+  tCtx.lineWidth = 2;
+  tCtx.strokeRect(rx, tankYTop, rw, tankH);
+  tCtx.beginPath(); tCtx.moveTo(rx, yOut); tCtx.lineTo(rx + rw, yOut); tCtx.stroke();
+
+  // Pipe (Resistor R) connecting two tanks
+  const pipeY = tankMid;
+  tCtx.strokeStyle = '#64748b';
+  tCtx.lineWidth = 10;
+  tCtx.beginPath(); tCtx.moveTo(lx + lw, pipeY); tCtx.lineTo(rx, pipeY); tCtx.stroke();
+  tCtx.strokeStyle = '#0f172a';
+  tCtx.lineWidth = 6;
+  tCtx.beginPath(); tCtx.moveTo(lx + lw, pipeY); tCtx.lineTo(rx, pipeY); tCtx.stroke();
+
+  // Resistor label
+  tCtx.fillStyle = '#fbbf24';
+  tCtx.font = 'bold 12px monospace';
+  tCtx.fillText('电阻 R (限流细管)', lx + lw + 12, pipeY - 14);
+
+  // Flow arrow inside pipe
+  const arrowDir = diff >= 0 ? 1 : -1;
+  const arrowLen = Math.min(46, Math.abs(diff) * 42);
+  const cx = (lx + lw + rx) / 2;
+  if (arrowLen > 3) {
+    tCtx.strokeStyle = diff >= 0 ? '#38bdf8' : '#f87171';
+    tCtx.fillStyle = diff >= 0 ? '#38bdf8' : '#f87171';
+    tCtx.lineWidth = 3;
+    tCtx.beginPath();
+    tCtx.moveTo(cx - arrowDir * arrowLen / 2, pipeY);
+    tCtx.lineTo(cx + arrowDir * arrowLen / 2, pipeY);
+    tCtx.stroke();
+    tCtx.beginPath();
+    tCtx.moveTo(cx + arrowDir * (arrowLen / 2 + 6), pipeY);
+    tCtx.lineTo(cx + arrowDir * (arrowLen / 2 - 4), pipeY - 6);
+    tCtx.lineTo(cx + arrowDir * (arrowLen / 2 - 4), pipeY + 6);
+    tCtx.closePath();
+    tCtx.fill();
+  }
+
+  // Zero reference line across tanks
+  tCtx.save();
+  tCtx.setLineDash([4, 4]);
+  tCtx.strokeStyle = '#475569';
+  tCtx.lineWidth = 1;
+  tCtx.beginPath(); tCtx.moveTo(25, tankMid); tCtx.lineTo(TW - 20, tankMid); tCtx.stroke();
+  tCtx.restore();
+
+  // Labels
+  tCtx.fillStyle = '#38bdf8';
+  tCtx.font = 'bold 13px sans-serif';
+  tCtx.fillText('输入水位 V_in', lx + 6, tankYTop - 12);
+  tCtx.fillStyle = '#34d399';
+  tCtx.fillText('电容水位 V_out', rx + 8, tankYTop - 12);
+
+  tCtx.fillStyle = '#cbd5e1';
+  tCtx.font = '12px monospace';
+  tCtx.fillText(`V_in = ${vinNow.toFixed(2)}`, lx + 12, tankYBot + 20);
+  tCtx.fillText(`V_out = ${voutNow.toFixed(2)}`, rx + 12, tankYBot + 20);
+
+  if (Math.abs(diff) < 0.04) {
+    tankStatus.innerHTML = `⚡ <b style="color:#fbbf24">水位持平（V<sub>in</sub> = V<sub>out</sub>）！</b> 电流归零，V<sub>out</sub> 正好达到波峰/波谷并准备掉头！`;
+  } else if (diff > 0) {
+    tankStatus.innerHTML = `💧 <b style="color:#38bdf8">V<sub>in</sub> &gt; V<sub>out</sub></b>：水从左往右灌，电容正在充电，V<sub>out</sub> <b>上升中 ↑</b>`;
+  } else {
+    tankStatus.innerHTML = `🌊 <b style="color:#f87171">V<sub>in</sub> &lt; V<sub>out</sub></b>：水从右往左倒流，电容正在放电，V<sub>out</sub> <b>下降中 ↓</b>`;
+  }
+}
+
+// ============================================================================
+// PART 2: Interactive 3D s-Plane "Tent Pole" & jw Slice
+// ============================================================================
+const spCanvas = document.getElementById('splaneCanvas');
+const spCtx = spCanvas.getContext('2d');
+const bsCanvas = document.getElementById('bodeSliceCanvas');
+const bsCtx = bsCanvas.getContext('2d');
+
+const wpSlider = document.getElementById('wpSlider');
+const wpVal = document.getElementById('wpVal');
+
+let wp = 1.2;
+let yaw = 0.62;   // azimuth
+let pitch = 0.52; // elevation
+
+wpSlider.addEventListener('input', () => {
+  wp = parseFloat(wpSlider.value);
+  wpVal.textContent = `s = −${wp.toFixed(2)}`;
+  drawPart2();
+});
+
+function setView(p, y) {
+  pitch = p;
+  yaw = y;
+  document.getElementById('v3d').classList.toggle('active', Math.abs(p - 0.62) < 0.1);
+  document.getElementById('vSlice').classList.toggle('active', Math.abs(p - 0.02) < 0.1);
+  document.getElementById('vTop').classList.toggle('active', Math.abs(p - 1.52) < 0.1);
+  drawPart2();
+}
+
+// Mouse drag rotation on 3D canvas
+let dragging = false, lastX = 0, lastY = 0;
+spCanvas.addEventListener('mousedown', (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  spCanvas.style.cursor = 'grabbing';
+});
+window.addEventListener('mouseup', () => {
+  dragging = false;
+  spCanvas.style.cursor = 'grab';
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  yaw += dx * 0.008;
+  pitch = Math.max(0.02, Math.min(1.54, pitch + dy * 0.008));
+  drawPart2();
+});
+
+function project3D(sigma, omega, z, W, H) {
+  // Center around sigma = -0.8, omega = 0, z = 0.8
+  const x0 = sigma + 0.8;
+  const y0 = omega;
+  const z0 = z - 0.7;
+
+  // Rotate around Z (yaw)
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const x1 = x0 * cosY - y0 * sinY;
+  const y1 = x0 * sinY + y0 * cosY;
+
+  // Rotate around X (pitch)
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  const y2 = y1 * cosP - z0 * sinP;
+  const z2 = y1 * sinP + z0 * cosP;
+
+  const scale = 92;
+  const persp = 8.5 / (8.5 - y2 * 0.45);
+  return {
+    x: W * 0.52 + x1 * scale * persp,
+    y: H * 0.60 - z2 * scale * persp,
+    depth: y2
+  };
+}
+
+function evalMag(sigma, omega) {
+  const ds = sigma + wp;
+  const dist = Math.sqrt(ds * ds + omega * omega);
+  const raw = wp / Math.max(dist, 0.001);
+  return Math.min(raw, 3.2); // cap height for clean 3D visualization
+}
+
+function drawPart2() {
+  const W = spCanvas.width, H = spCanvas.height;
+  spCtx.clearRect(0, 0, W, H);
+
+  const sMin = -3.0, sMax = 1.2;
+  const wMin = -2.6, wMax = 2.6;
+  const N = 26;
+
+  // Draw base s-plane grid (z = 0)
+  spCtx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+  spCtx.lineWidth = 1;
+  for (let i = 0; i <= 8; i++) {
+    const s = sMin + ((sMax - sMin) * i) / 8;
+    const p1 = project3D(s, wMin, 0, W, H);
+    const p2 = project3D(s, wMax, 0, W, H);
+    spCtx.beginPath(); spCtx.moveTo(p1.x, p1.y); spCtx.lineTo(p2.x, p2.y); spCtx.stroke();
+  }
+  for (let j = 0; j <= 8; j++) {
+    const w = wMin + ((wMax - wMin) * j) / 8;
+    const p1 = project3D(sMin, w, 0, W, H);
+    const p2 = project3D(sMax, w, 0, W, H);
+    spCtx.beginPath(); spCtx.moveTo(p1.x, p1.y); spCtx.lineTo(p2.x, p2.y); spCtx.stroke();
+  }
+
+  // Highlight Left Half Plane (Stable) vs Right Half Plane (Unstable) on base
+  const lhpCorners = [
+    project3D(sMin, wMin, 0, W, H),
+    project3D(0, wMin, 0, W, H),
+    project3D(0, wMax, 0, W, H),
+    project3D(sMin, wMax, 0, W, H)
+  ];
+  spCtx.fillStyle = 'rgba(52, 211, 153, 0.06)';
+  spCtx.beginPath();
+  lhpCorners.forEach((p, idx) => idx === 0 ? spCtx.moveTo(p.x, p.y) : spCtx.lineTo(p.x, p.y));
+  spCtx.closePath(); spCtx.fill();
+
+  const rhpCorners = [
+    project3D(0, wMin, 0, W, H),
+    project3D(sMax, wMin, 0, W, H),
+    project3D(sMax, wMax, 0, W, H),
+    project3D(0, wMax, 0, W, H)
+  ];
+  spCtx.fillStyle = 'rgba(248, 113, 113, 0.08)';
+  spCtx.beginPath();
+  rhpCorners.forEach((p, idx) => idx === 0 ? spCtx.moveTo(p.x, p.y) : spCtx.lineTo(p.x, p.y));
+  spCtx.closePath(); spCtx.fill();
+
+  // Build quads for |H(s)| surface (only for sigma <= 0 so the jw slice is cleanly visible!)
+  const quads = [];
+  const sSurfMax = 0.0; // cut right along the imaginary axis sigma = 0!
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const s0 = sMin + ((sSurfMax - sMin) * i) / N;
+      const s1 = sMin + ((sSurfMax - sMin) * (i + 1)) / N;
+      const w0 = wMin + ((wMax - wMin) * j) / N;
+      const w1 = wMin + ((wMax - wMin) * (j + 1)) / N;
+
+      const z00 = evalMag(s0, w0);
+      const z10 = evalMag(s1, w0);
+      const z11 = evalMag(s1, w1);
+      const z01 = evalMag(s0, w1);
+
+      const p00 = project3D(s0, w0, z00, W, H);
+      const p10 = project3D(s1, w0, z10, W, H);
+      const p11 = project3D(s1, w1, z11, W, H);
+      const p01 = project3D(s0, w1, z01, W, H);
+
+      const avgZ = (z00 + z10 + z11 + z01) / 4;
+      const avgDepth = (p00.depth + p10.depth + p11.depth + p01.depth) / 4;
+      quads.push({ pts: [p00, p10, p11, p01], avgZ, avgDepth });
+    }
+  }
+
+  // Painter's algorithm: sort back to front
+  quads.sort((a, b) => a.avgDepth - b.avgDepth);
+
+  for (const q of quads) {
+    const t = Math.min(1, q.avgZ / 2.6);
+    const r = Math.round(30 + t * 218);
+    const g = Math.round(110 + (1 - Math.abs(t - 0.45) * 2) * 90);
+    const b = Math.round(220 - t * 140);
+    spCtx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.72)`;
+    spCtx.strokeStyle = `rgba(148, 163, 184, 0.25)`;
+    spCtx.lineWidth = 0.7;
+    spCtx.beginPath();
+    spCtx.moveTo(q.pts[0].x, q.pts[0].y);
+    spCtx.lineTo(q.pts[1].x, q.pts[1].y);
+    spCtx.lineTo(q.pts[2].x, q.pts[2].y);
+    spCtx.lineTo(q.pts[3].x, q.pts[3].y);
+    spCtx.closePath();
+    spCtx.fill();
+    spCtx.stroke();
+  }
+
+  // Draw the towering red POLE needle at (-wp, 0)
+  const poleBase = project3D(-wp, 0, 0, W, H);
+  const poleTop = project3D(-wp, 0, 3.55, W, H);
+  spCtx.strokeStyle = '#f87171';
+  spCtx.lineWidth = 3;
+  spCtx.beginPath(); spCtx.moveTo(poleBase.x, poleBase.y); spCtx.lineTo(poleTop.x, poleTop.y); spCtx.stroke();
+
+  // X mark on base plane at pole
+  spCtx.fillStyle = '#f87171';
+  spCtx.font = 'bold 14px monospace';
+  spCtx.fillText('×', poleBase.x - 4, poleBase.y + 5);
+  spCtx.fillText(`极点 s = −${wp.toFixed(2)} (→ ∞)`, poleTop.x - 52, poleTop.y - 8);
+
+  // Draw the glowing AMBER imaginary axis slice (sigma = 0, s = jw)
+  spCtx.strokeStyle = '#fbbf24';
+  spCtx.lineWidth = 3.2;
+  spCtx.beginPath();
+  for (let j = 0; j <= 60; j++) {
+    const w = wMin + ((wMax - wMin) * j) / 60;
+    const z = evalMag(0, w);
+    const p = project3D(0, w, z, W, H);
+    if (j === 0) spCtx.moveTo(p.x, p.y); else spCtx.lineTo(p.x, p.y);
+  }
+  spCtx.stroke();
+
+  // Base axes arrows & labels
+  const sAxisStart = project3D(sMin, 0, 0, W, H);
+  const sAxisEnd = project3D(sMax, 0, 0, W, H);
+  spCtx.strokeStyle = '#cbd5e1';
+  spCtx.lineWidth = 1.5;
+  spCtx.beginPath(); spCtx.moveTo(sAxisStart.x, sAxisStart.y); spCtx.lineTo(sAxisEnd.x, sAxisEnd.y); spCtx.stroke();
+  spCtx.fillStyle = '#cbd5e1';
+  spCtx.font = '12px monospace';
+  spCtx.fillText('实轴 σ (+RHP 不稳定)', sAxisEnd.x - 10, sAxisEnd.y + 14);
+  spCtx.fillText('−σ (LHP 稳定)', sAxisStart.x - 15, sAxisStart.y + 16);
+
+  const wAxisStart = project3D(0, wMin, 0, W, H);
+  const wAxisEnd = project3D(0, wMax, 0, W, H);
+  spCtx.strokeStyle = '#fbbf24';
+  spCtx.lineWidth = 1.6;
+  spCtx.beginPath(); spCtx.moveTo(wAxisStart.x, wAxisStart.y); spCtx.lineTo(wAxisEnd.x, wAxisEnd.y); spCtx.stroke();
+  spCtx.fillStyle = '#fbbf24';
+  spCtx.fillText('虚轴 +jω', wAxisEnd.x + 6, wAxisEnd.y + 4);
+
+  // ---- Draw 2D Cross-Section on Right (s = jw) ----
+  const BW = bsCanvas.width, BH = bsCanvas.height;
+  bsCtx.clearRect(0, 0, BW, BH);
+
+  const bPadL = 46, bPadR = 20, bPadT = 36, bPadB = 44;
+  const bPlotW = BW - bPadL - bPadR;
+  const bPlotH = BH - bPadT - bPadB;
+
+  // Grid
+  bsCtx.strokeStyle = '#1e293b';
+  bsCtx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = bPadT + (bPlotH * i) / 4;
+    bsCtx.beginPath(); bsCtx.moveTo(bPadL, y); bsCtx.lineTo(BW - bPadR, y); bsCtx.stroke();
+  }
+  for (let i = 0; i <= 4; i++) {
+    const x = bPadL + (bPlotW * i) / 4;
+    bsCtx.beginPath(); bsCtx.moveTo(x, bPadT); bsCtx.lineTo(x, BH - bPadB); bsCtx.stroke();
+  }
+
+  // Axes
+  bsCtx.strokeStyle = '#64748b';
+  bsCtx.lineWidth = 1.5;
+  bsCtx.beginPath();
+  bsCtx.moveTo(bPadL, bPadT);
+  bsCtx.lineTo(bPadL, BH - bPadB);
+  bsCtx.lineTo(BW - bPadR, BH - bPadB);
+  bsCtx.stroke();
+
+  // Plot |H(jw)| for w from 0 to 5.0
+  const wPlotMax = 5.0;
+  bsCtx.strokeStyle = '#fbbf24';
+  bsCtx.lineWidth = 3;
+  bsCtx.beginPath();
+  for (let px = 0; px <= bPlotW; px++) {
+    const w = (px / bPlotW) * wPlotMax;
+    const mag = 1 / Math.sqrt(1 + (w / wp) * (w / wp));
+    const x = bPadL + px;
+    const y = BH - bPadB - mag * (bPlotH * 0.88);
+    if (px === 0) bsCtx.moveTo(x, y); else bsCtx.lineTo(x, y);
+  }
+  bsCtx.stroke();
+
+  // Fill under curve
+  bsCtx.lineTo(BW - bPadR, BH - bPadB);
+  bsCtx.lineTo(bPadL, BH - bPadB);
+  bsCtx.closePath();
+  bsCtx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+  bsCtx.fill();
+
+  // Mark -3dB point (w = wp, mag = 0.707)
+  const xWp = bPadL + (wp / wPlotMax) * bPlotW;
+  const yWp = BH - bPadB - 0.7071 * (bPlotH * 0.88);
+  bsCtx.save();
+  bsCtx.setLineDash([4, 4]);
+  bsCtx.strokeStyle = '#f87171';
+  bsCtx.lineWidth = 1.4;
+  bsCtx.beginPath(); bsCtx.moveTo(xWp, BH - bPadB); bsCtx.lineTo(xWp, yWp); bsCtx.lineTo(bPadL, yWp); bsCtx.stroke();
+  bsCtx.restore();
+
+  bsCtx.fillStyle = '#f87171';
+  bsCtx.beginPath(); bsCtx.arc(xWp, yWp, 5.5, 0, Math.PI * 2); bsCtx.fill();
+
+  bsCtx.font = 'bold 12px monospace';
+  bsCtx.fillText(`ω = ω_p = ${wp.toFixed(2)}`, Math.min(xWp + 8, BW - 135), yWp - 8);
+  bsCtx.fillStyle = '#94a3b8';
+  bsCtx.font = '11px monospace';
+  bsCtx.fillText('0.707 (-3dB)', bPadL + 4, yWp - 4);
+  bsCtx.fillText('1.0 (DC)', 4, BH - bPadB - bPlotH * 0.88 + 4);
+  bsCtx.fillText('0', 28, BH - bPadB + 4);
+  bsCtx.fillText('频率 ω (沿虚轴 jω 向上走) →', bPadL + bPlotW / 2 - 80, BH - 12);
+}
+
+// Animation loop for Part 1
+function loop() {
+  if (playing) {
+    animTime += 0.032;
+  }
+  drawPart1();
+  requestAnimationFrame(loop);
+}
+
+updateFreqUI();
+drawPart2();
+loop();
+</script>
+</body>
+</html>
